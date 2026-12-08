@@ -274,6 +274,26 @@ def scenes(E,T,starts,ends,dur,when):
     assert all(n>0 for _,n,_ in out) and sum(n for _,n,_ in out)==total
     return out,total
 
+def voices(E,T,starts,ends):
+    """Check the turn boundaries. The two speakers differ in pitch, so every turn should measure like its own speaker."""
+    import numpy as np
+    sr=8000
+    raw=subprocess.run(['ffmpeg','-loglevel','error','-i',f"{SRC}/{E['slug']}.mp3",'-ac','1','-ar',str(sr),'-f','s16le','-'],capture_output=True).stdout
+    x=np.frombuffer(raw,dtype=np.int16).astype(np.float32)
+    def pitch(a,b):
+        seg=x[int(a*sr):int(b*sr)]; out=[]
+        for i in range(0,len(seg)-400,320):          # 50 ms windows
+            w=seg[i:i+400]; w=w-w.mean()
+            if float(w@w)<400*200.0**2: continue      # quiet
+            ac=np.correlate(w,w,'full')[399:]; k=23+int(np.argmax(ac[23:115]))   # 70 to 350 Hz
+            if ac[k]>0.5*ac[0]: out.append(sr/k)
+        return float(np.median(out)) if len(out)>=5 else None
+    p=[pitch(a,b) for a,b in zip(starts,ends)]
+    med={k:st.median([v for (s,_),v in zip(T,p) if s==k and v]) for k in 'ZD'}
+    mid=(med['Z']+med['D'])/2; hi='Z' if med['Z']>med['D'] else 'D'
+    wrong=[(i,s,round(v)) for i,((s,_),v) in enumerate(zip(T,p)) if v and ((v>mid)!=(s==hi))]
+    print(f"  voices: Z median {med['Z']:.0f} Hz, D median {med['D']:.0f} Hz, turns measured {sum(v is not None for v in p)} of {len(p)}, on the wrong side: {wrong or 'none'}")
+
 def main(which,mode):
     os.makedirs(OUT,exist_ok=True)
     for E in EPISODES:
@@ -285,7 +305,8 @@ def main(which,mode):
         json.dump([(f,n,sp) for f,n,sp in sc],open(f"{OUT}/ep{E['num']}-scenes.json",'w'))
         json.dump({'starts':starts,'dur':dur},open(f"{OUT}/ep{E['num']}-timing.json",'w'))
         print(f"  {len(sc)} scenes, {total} frames, shortest scene {min(n for _,n,_ in sc)/FPS:.2f}s")
-        if mode=='plan': continue
+        if mode=='voices': voices(E,T,starts,ends)
+        if mode in ('plan','voices'): continue
         if mode=='sheet':   # every teach slide with all its bullets, six to a page, for a quick look before rendering
             last={}
             for _,_,sp in sc:

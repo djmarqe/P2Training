@@ -428,3 +428,8 @@ EP5 = dict(
  outro=(72,"That's the whole blueprint",[(None,72,'Five episodes, 75 scored questions'),('Go listen to the one',73,'Replay the episode you scored lowest on'),('Then go take the test',73,'Then go take the test')]),
 )
 EPISODES=[EP3,EP4,EP5]
+# Episodes 1 and 2 are in their own files, in the same shape as the ones above.
+for _m,_n in (('content_ep2','EP2'),('content_ep1','EP1')):
+    try: EPISODES.insert(0,getattr(__import__(_m),_n))
+    except ModuleNotFoundError as e:
+        if e.name!=_m: raise

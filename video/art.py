@@ -3,7 +3,7 @@
 A drawing is a function that returns SVG markup for a 720 x 640 box (decorate it with @pic).
 Give any part of a drawing class="k-NAME" and a slide can light that part in gold with the
 spec "drawing:NAME" or "drawing:NAME+OTHER". Which slide shows which drawing is in SLIDES,
-filled in by art_ep3.py, art_ep4.py and art_ep5.py.
+filled in by art_ep1.py to art_ep5.py.
 
   python art.py sparkplug sparkplug:gap    render these specs, print the PNG paths
   python art.py all                        render every drawing with nothing lit
@@ -132,7 +132,7 @@ def slide_specs(num, title, nbullets):
     for s in v: out.append(s or out[-1])
     return out
 
-for _m in ('art_ep3', 'art_ep4', 'art_ep5'):
+for _m in ('art_ep1', 'art_ep2', 'art_ep3', 'art_ep4', 'art_ep5'):
     try: __import__(_m)
     except ModuleNotFoundError as e:
         if e.name != _m: raise
