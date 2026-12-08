@@ -45,6 +45,7 @@ svg{font-family:Bahnschrift,"Segoe UI",sans-serif;font-variation-settings:"wght"
 
 PICS = {}      # drawing name -> function returning SVG markup
 SLIDES = {}    # (episode number, slide title) -> spec, or a list with one spec per bullet (None = same as the bullet before)
+ANSWERS = {}   # (episode number, turn) -> spec shown beside the answer of a practice or quick-fire question, see art_answers.py
 
 def pic(f):
     PICS[f.__name__.replace('_', '-')] = f
@@ -132,7 +133,7 @@ def slide_specs(num, title, nbullets):
     for s in v: out.append(s or out[-1])
     return out
 
-for _m in ('art_ep1', 'art_ep2', 'art_ep3', 'art_ep4', 'art_ep5'):
+for _m in ('art_ep1', 'art_ep2', 'art_ep3', 'art_ep4', 'art_ep5', 'art_answers'):
     try: __import__(_m)
     except ModuleNotFoundError as e:
         if e.name != _m: raise
@@ -146,8 +147,12 @@ def check():
     for key in SLIDES:
         assert key in titles, f'SLIDES has {key} but no slide has that title'
         for s in slide_specs(key[0], key[1], titles[key]): svg(s); n += 1
+    asked = {(E['num'], t) for E in EPISODES for t in [p[0] for p in E['practice']] + list(range(E['quick'][0], E['quick'][1] + 1, 2))}
+    for key, spec in ANSWERS.items():
+        assert key in asked, f'ANSWERS has {key} but no practice or quick-fire question is at that turn'
+        svg(spec)
     bare = [k for k in titles if k not in SLIDES]
-    return f'{len(PICS)} drawings, {len(SLIDES)} of {len(titles)} slides have one, {n} bullet specs ok. No drawing: {[t for _, t in bare]}'
+    return f'{len(PICS)} drawings, {len(SLIDES)} of {len(titles)} slides have one, {n} bullet specs ok, {len(ANSWERS)} of {len(asked)} answers have one. No drawing: {[t for _, t in bare]}'
 
 if __name__ == '__main__':
     import art as A   # the drawing files register into the imported module, not into __main__

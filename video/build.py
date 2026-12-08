@@ -176,6 +176,33 @@ def draw(sp,path):
             y+=gap
     elif k=='practice':
         chrome(d,sp)
+        if sp.get('side'):   # a drawing joins the answer on the right, so the text keeps to a left column from the start
+            lw=maxw-(art.PW+56); ans,why=sp['full']; rows=(len(sp['choices'])+1)//2
+            for size in (58,52,46,42,38,34,30):
+                qf=F('B500',size); ls=wrap(d,sp['q'],qf,lw); cs=min(size,44)
+                af=F('C700',min(66,size+10)); al=_wrap(d,ans,af,lw-80)
+                wf=F('B500',max(30,size-10)); wl=_wrap(d,why,wf,lw-80) if why else []
+                ah=62+len(al)*int(af.size*1.15)+(12+len(wl)*int(wf.size*1.3) if wl else 0)+22
+                if 190+len(ls)*int(size*1.3)+26+rows*(cs+46)+(14 if rows else 0)+ah<=H-90: break
+            else: print('  does not fit:',sp['q'][:50])
+            y=190
+            for l in ls: d.text((MX,y),l,font=qf,fill=INK); y+=int(size*1.3)
+            y+=26; cw=(lw-30)//2
+            for i,c in enumerate(sp['choices']):
+                x=MX+(i%2)*(cw+30); yy=y+(i//2)*(cs+46)
+                hit=sp['answer'] and c.lower() in sp['answer'].lower()
+                d.rounded_rectangle([x,yy,x+cw,yy+cs+30],12,fill=PANEL,outline=GOLD if hit else LINE,width=4 if hit else 2)
+                d.text((x+24,yy+12),'ABCD'[i],font=F('C700',cs),fill=GOLD if hit else MUT)
+                d.text((x+78,yy+13),c,font=F('B500',cs),fill=INK)
+            y+=rows*(cs+46)+(14 if rows else 0)
+            if sp['answer']:
+                d.rounded_rectangle([MX,y,MX+lw,y+ah],16,fill=PANEL); d.rectangle([MX,y,MX+10,y+ah],fill=GOLD)
+                d.text((MX+44,y+18),'Answer',font=F('B500',28),fill=MUT); yy=y+56
+                for l in al: d.text((MX+44,yy),l,font=af,fill=GOLD); yy+=int(af.size*1.15)
+                yy+=12
+                for l in wl: d.text((MX+44,yy),l,font=wf,fill=DIM); yy+=int(wf.size*1.3)
+                if sp.get('pic'): im.paste(Image.open(art.render(sp['pic'])),(W-MX-art.PW,190))
+            im.save(path); return
         for size in (64,58,52,46):
             qf=F('B500',size); ls=wrap(d,sp['q'],qf,maxw-40)
             if len(ls)<=5: break
@@ -201,15 +228,21 @@ def draw(sp,path):
             yy=y+150
             for l in why: d.text((MX+50,yy),l,font=F('B500',44),fill=DIM); yy+=58
     elif k=='quick':
-        chrome(d,sp); f=F('C700',112); ls=wrap(d,sp['q'],f,maxw)
-        if len(ls)>2: f=F('C700',92); ls=wrap(d,sp['q'],f,maxw)
+        side=sp.get('side'); lw=maxw-(art.PW+56) if side else maxw   # a drawing joins the answer on the right
+        def fit(t,sizes):
+            for s in sizes:
+                f=F('C700',s); ls=wrap(d,t,f,lw)
+                if len(ls)<=(3 if side else 2): break
+            return f,ls
+        chrome(d,sp); f,ls=fit(sp['q'],(112,92,76,64) if side else (112,92))
         y=250
         for l in ls: d.text((MX-4,y),l,font=f,fill=INK); y+=int(f.size*1.1)
         y+=30; d.rectangle([MX,y,MX+150,y+6],fill=GOLD); y+=60
         if sp['answer']:
-            f=F('C700',112); ls=wrap(d,sp['answer'],f,maxw)
-            if len(ls)>2: f=F('C700',88); ls=wrap(d,sp['answer'],f,maxw)
+            f,ls=fit(sp['answer'],(112,88,72,60) if side else (112,88))
             for l in ls: d.text((MX-4,y),l,font=f,fill=GOLD); y+=int(f.size*1.1)
+            if y>H-80: print('  does not fit:',sp['q'][:50])
+            if sp.get('pic'): im.paste(Image.open(art.render(sp['pic'])),(W-MX-art.PW,230))
     im.save(path)
 
 # ---------- scenes ----------
@@ -240,8 +273,9 @@ def scenes(E,T,starts,ends,dur,when):
     for i,(dt,anc,q,ch,ans,why) in enumerate(E['practice']):
         note=f'{i+1} of {n}'
         tq=when(dt,anc)-0.25 if T[dt][1].find(anc)>0 else starts[dt]-0.3
-        ev.append((tq,dict(base,section='Practice questions',note=note,kind='practice',q=q,choices=ch,answer='',why='')))
-        ev.append((starts[dt+1]+0.15,dict(base,section='Practice questions',note=note,kind='practice',q=q,choices=ch,answer=ans,why=why)))
+        pic=art.ANSWERS.get((E['num'],dt))   # shown with the answer; the question slide leaves its space empty so nothing jumps
+        ev.append((tq,dict(base,section='Practice questions',note=note,kind='practice',q=q,choices=ch,answer='',why='',side=bool(pic),full=(ans,why))))
+        ev.append((starts[dt+1]+0.15,dict(base,section='Practice questions',note=note,kind='practice',q=q,choices=ch,answer=ans,why=why,side=bool(pic),full=(ans,why),pic=pic)))
     a,b=E['quick']; qs=list(range(a,b+1,2)); fix=E['quick_fix']
     for i,zt in enumerate(qs):
         q=fix.get(zt) or clean(re.sub(r'^(Final quick-fire|Quick-fire)\.\s*','',T[zt][1]))
@@ -251,8 +285,9 @@ def scenes(E,T,starts,ends,dur,when):
         ans=fix.get(zt+1) or clean(T[zt+1][1]); note=f'{i+1} of {len(qs)}'
         tq=starts[zt]-0.3
         if i==0 and T[zt][1].lower().find('quick-fire.')>=0: tq=starts[zt]-0.3
-        ev.append((tq,dict(base,section='Quick-fire review',note=note,kind='quick',q=q,answer='')))
-        ev.append((starts[zt+1]+0.1,dict(base,section='Quick-fire review',note=note,kind='quick',q=q,answer=ans)))
+        pic=art.ANSWERS.get((E['num'],zt))
+        ev.append((tq,dict(base,section='Quick-fire review',note=note,kind='quick',q=q,answer='',side=bool(pic))))
+        ev.append((starts[zt+1]+0.1,dict(base,section='Quick-fire review',note=note,kind='quick',q=q,answer=ans,side=bool(pic),pic=pic)))
     ot,otitle,obl=E['outro']; allb=[x[2] for x in obl]; shown=[]
     pre=[x[2] for x in obl if x[0] is None]
     add(starts[ot]-0.3,ot,kind='teach',title=otitle,bullets=pre,all=allb)
@@ -311,6 +346,7 @@ def main(which,mode):
             last={}
             for _,_,sp in sc:
                 if sp['kind']=='teach': last[sp['title']]=sp
+                elif sp.get('pic'): last[sp['kind']+sp['q']]=sp   # answers that bring a drawing
             art.render_all(sorted({sp['pic'] for sp in last.values() if sp.get('pic')}))
             for p in range(0,len(last),6):
                 page=Image.new('RGB',(W,H//3*2),(0,0,0))
