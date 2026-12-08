@@ -42,3 +42,7 @@ Questions were written against the published ASE task list and standard industry
 ## Audio episodes
 
 **`podcast/`** — The P2 Counter, five audio episodes of about 15 minutes each that walk the whole blueprint as a two-voice conversation, with a rapid-fire review at the end of each. Linked from the trainer's home screen, or open `podcast/index.html`. The scripts are alongside as markdown and the audio was rendered from them with Windows text-to-speech.
+
+Episodes 3, 4 and 5 (the vehicle systems episodes) also have a video beside the audio, `podcast/ep3-under-the-hood.mp4` and so on: the same audio with the key facts on screen as they are spoken, a drawing of the part being talked about, then the practice questions and quick-fire review with each answer hidden until it is said.
+
+**`video/`** builds those videos. `content.py` holds the slide text, each bullet tied to a phrase in the episode script. `art.py` plus `art_ep3.py`, `art_ep4.py` and `art_ep5.py` hold the part drawings (SVG) and which slide shows which. `build.py` lines the slides up with the audio by its pauses and renders the MP4. It needs Python with Pillow, ffmpeg on the path, and Chrome or Edge (used to turn the drawings into images); the font is Bahnschrift, which ships with Windows. `python build.py all plan` checks the timing, `python build.py all render` builds all three into `podcast/`.
