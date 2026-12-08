@@ -387,13 +387,17 @@ function acc(k){const a=S.area[k];return a.n?Math.round(a.c/a.n*100):null;}
 function totals(){let c=0,n=0;ORDER.forEach(k=>{c+=S.area[k].c;n+=S.area[k].n;});return{c,n};}
 
 /* ---------- picking ---------- */
-function pick(n,pool){
+// Retake drill: 20 questions split across the three areas that lost the most points on the last test.
+// ponytail: fixed split, change these three numbers after the next score report.
+const RETAKE={C:14,E:4,D:2};
+function pick(n,pool,w){
+  const wt=k=>w?(w[k]||0):AREA[k].w;
   const byArea={};ORDER.forEach(k=>byArea[k]=[]);
   pool.forEach(i=>byArea[Q[i].a].push(i));
-  const quota={},tot=ORDER.reduce((s,k)=>s+AREA[k].w,0);
+  const quota={},tot=ORDER.reduce((s,k)=>s+wt(k),0);
   let assigned=0;
-  ORDER.forEach(k=>{const q=Math.min(byArea[k].length,Math.floor(n*AREA[k].w/tot));quota[k]=q;assigned+=q;});
-  const rank=ORDER.slice().sort((a,b)=>AREA[b].w-AREA[a].w);
+  ORDER.forEach(k=>{const q=Math.min(byArea[k].length,Math.floor(n*wt(k)/tot));quota[k]=q;assigned+=q;});
+  const rank=ORDER.slice().sort((a,b)=>wt(b)-wt(a));
   let i=0;while(assigned<n&&i<400){const k=rank[i%rank.length];if(quota[k]<byArea[k].length){quota[k]++;assigned++;}i++;}
   const out=[];
   ORDER.forEach(k=>{
@@ -459,7 +463,8 @@ function home(){
       <p class="bp-note">Bar width is that area's share of the scored test. Vehicle systems is 53% of your grade${overall!==null?`, and you are at ${overall}% overall across ${t.n} answered`:""}.${weak&&acc(weak)<75?` Weakest right now: ${esc(AREA[weak].n.toLowerCase())}.`:""}</p>
     </div>
 
-    <button class="btn" onclick="start('daily')">Daily 20<small>Weighted like the real test, with a few fresh picture and math questions. Missed questions come back first.</small></button>
+    <button class="btn" onclick="start('retake')">Retake drill<small>20 questions from the three areas that cost the most points: 14 vehicle systems, 4 catalog, 2 vehicle ID. Missed questions come back first.</small></button>
+    <button class="btn ghost" onclick="start('daily')">Daily 20<small>Weighted like the real test, with a few fresh picture and math questions. Missed questions come back first.</small></button>
     <button class="btn ghost" onclick="start('area')">Drill one area<small>Pick a weak spot and hammer it</small></button>
     <button class="btn ghost" ${S.missed.length<4?"disabled":""} onclick="start('miss')">Review misses<small>${S.missed.length} question${S.missed.length===1?"":"s"} waiting${S.missed.length<4?" \u00b7 need at least 4":""}</small></button>
     <button class="btn ghost" onclick="start('exam')">Full mock exam<small>75 questions, 90 minutes, some fresh${S.bestExam!==null?" \u00b7 best "+S.bestExam+"%":""}</small></button>
@@ -481,8 +486,9 @@ function start(mode,areaKey){
   if(mode==="miss"){ids=S.missed.slice();for(let j=ids.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[ids[j],ids[r]]=[ids[r],ids[j]];}ids=ids.slice(0,20);}
   else if(mode==="area"){const pool=Q.map((q,i)=>i).filter(i=>Q[i].a===areaKey);ids=pool.sort((x,y)=>score(x)-score(y)).slice(0,15);}
   else if(mode==="exam"){ids=pick(75,Q.map((q,i)=>i));secs=90*60;}
+  else if(mode==="retake"){ids=pick(20,Q.map((q,i)=>i).filter(i=>RETAKE[Q[i].a]),RETAKE);}
   else{ids=pick(20,Q.map((q,i)=>i));}
-  const made=(mode==="exam"||mode==="daily")?mixFresh(ids):[];
+  const made=(mode==="exam"||mode==="daily"||mode==="retake")?mixFresh(ids):[];
   run={mode,ids,fresh:made,i:0,right:0,wrong:[],answered:false,area:areaKey,secs,exam:mode==="exam"};
   if(secs){timer=setInterval(tick,1000);}
   question();
@@ -532,7 +538,7 @@ function next(){run.i++;run.answered=false;if(run.i>=run.ids.length){finish();}e
 async function finish(){
   if(timer){clearInterval(timer);timer=null;}
   const n=run.i+(run.answered?1:0)||run.ids.length, pct=Math.round(run.right/run.ids.length*100);
-  if(run.mode==="daily"||run.mode==="exam"){
+  if(run.mode==="daily"||run.mode==="exam"||run.mode==="retake"){
     const d=today();
     if(S.last!==d){
       S.streak=(S.last===dayBefore(d,1))?S.streak+1:1;

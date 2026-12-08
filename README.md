@@ -23,6 +23,7 @@ Open `index.html` directly from disk, or enable GitHub Pages on this repository 
 Four modes:
 
 - **Daily 20** — a set weighted to match the real blueprint, with previously missed questions pushed to the front. Three of the 20 are fresh generated questions (at least one math), and the mock exam gets 11 of its 75. Fresh questions count toward the accuracy bars but cannot come back in Review misses, since each one exists only once
+- **Retake drill** — 20 questions from the three areas that cost the most points on the December 8 test: 14 vehicle systems, 4 catalog and 2 vehicle identification, with missed questions first and a few fresh ones
 - **Drill one area** — 15 questions from a single content area
 - **Review misses** — a set built only from questions answered wrong
 - **Full mock exam** — 75 questions on a 90-minute timer, matching test conditions
