@@ -9,9 +9,12 @@ filled in by art_ep1.py to art_ep5.py.
   python art.py all                        render every drawing with nothing lit
   python art.py check                      every slide's specs exist and match its bullets
 
+A drawing listed in MOTION moves: its function takes m (0 to 1) and the build shows it at
+"drawing@STATE". A drawing listed in WHERE is introduced on the see-through car (art_car.py).
+
 Rendering uses headless Chrome or Edge to turn the SVG into a PNG, cached by content.
 """
-import os, sys, subprocess, hashlib, tempfile, threading
+import os, sys, subprocess, hashlib, tempfile, threading, base64
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
@@ -46,6 +49,9 @@ svg{font-family:Bahnschrift,"Segoe UI",sans-serif;font-variation-settings:"wght"
 PICS = {}      # drawing name -> function returning SVG markup
 SLIDES = {}    # (episode number, slide title) -> spec, or a list with one spec per bullet (None = same as the bullet before)
 ANSWERS = {}   # (episode number, turn) -> spec shown beside the answer of a practice or quick-fire question, see art_answers.py
+MOTION = {}    # drawing name -> (kind, states). The drawing function then takes m, 0 to 1, and draws itself at that point.
+               #   'loop' runs round and round (a belt, a flow, an engine turning); 'cycle' goes rest, work, hold, back (a caliper squeezing)
+WHERE = {}     # drawing name -> place on the see-through car (a key of art_car.PLACES), shown before the drawing
 
 def pic(f):
     PICS[f.__name__.replace('_', '-')] = f
@@ -84,12 +90,26 @@ def cross(x, y, r=34):
     return f'<path class="no" d="M{x-r} {y-r} L{x+r} {y+r} M{x+r} {y-r} L{x-r} {y+r}"/>'
 
 def parts(spec):
-    name, _, hl = spec.partition(':')
-    return name, [h for h in hl.split('+') if h]
+    """'name@3:a+b' -> name, lit parts, motion state (None if not given)"""
+    head, _, hl = spec.partition(':'); name, _, j = head.partition('@')
+    return name, [h for h in hl.split('+') if h], (int(j) if j else None)
+
+def at(spec, j):
+    """The same spec at motion state j (unchanged if the drawing does not move)."""
+    name, hl, _ = parts(spec)
+    if name not in MOTION: return spec
+    return f'{name}@{j % MOTION[name][1]}' + (':' + '+'.join(hl) if hl else '')
+
+def flow(m, period=19, back=False):
+    """Style that slides a dashed line along its path as m goes 0 to 1 (period = dash plus gap)."""
+    return f'stroke-dashoffset:{(1 if back else -1) * period * m:.2f}'
 
 def svg(spec):
-    name, hl = parts(spec)
-    body = PICS[name]()
+    name, hl, j = parts(spec)
+    if name in MOTION:
+        kind, n = MOTION[name]
+        body = PICS[name]((j or 0) / (n - 1 if kind == 'cycle' else n))
+    else: body = PICS[name]()
     for h in hl:
         assert f'k-{h}"' in body or f'k-{h} ' in body, f'{spec}: drawing {name} has no part k-{h}'
     lit = ''.join(f'.k-{h},.k-{h} *{{stroke:{GOLD}}}'
@@ -100,28 +120,49 @@ def svg(spec):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {PW} {PH}" width="{PW*2}" height="{PH*2}">'
             f'<style>{CSS}{lit}</style><rect width="{PW}" height="{PH}" rx="18" fill="{PANEL}"/>{body}</svg>')
 
-_tl = threading.local()
-def render(spec):
-    """PNG path for a spec, drawn at 2x and scaled down so the edges are smooth."""
-    s = svg(spec)
-    png = f"{CACHE}/{spec.replace(':', '--').replace('+', '_')}-{hashlib.md5(s.encode()).hexdigest()[:10]}.png"
-    if os.path.exists(png): return png
+def _png(spec, s):
+    return f"{CACHE}/{spec.replace(':', '--').replace('+', '_')}-{hashlib.md5(s.encode()).hexdigest()[:10]}.png"
+
+def _shoot(svgs, big=1):
+    """One browser launch: the SVGs stacked in a page as images, one screenshot, cut apart. Returns an image per SVG."""
     os.makedirs(CACHE, exist_ok=True)
     exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
     assert exe, 'No Chrome or Edge found. Set P2VIDEO_BROWSER to the browser exe.'
+    w, h = PW*2*big, PH*2*big
     tid = f'{os.getpid()}-{threading.get_ident()}'   # several builds can share the cache
     html, shot = f'{CACHE}/_{tid}.html', f'{CACHE}/_{tid}.png'
-    open(html, 'w', encoding='utf-8').write(f'<!doctype html><meta charset="utf-8"><body style="margin:0;background:{BG};overflow:hidden">{s}')
-    if os.path.exists(shot): os.remove(shot)
-    subprocess.run([exe, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
-                    f'--user-data-dir={CACHE}/_profile{tid}', f'--window-size={PW*2},{PH*2+240}',
-                    f'--screenshot={shot}', 'file:///' + html], capture_output=True, timeout=120)
-    assert os.path.exists(shot), f'{exe} made no screenshot for {spec}'
-    Image.open(shot).convert('RGB').crop((0, 0, PW*2, PH*2)).resize((PW, PH), Image.LANCZOS).save(png)
+    imgs = ''.join(f'<img style="display:block" width="{w}" height="{h}" src="data:image/svg+xml;base64,{base64.b64encode(s.encode()).decode()}">' for s in svgs)
+    open(html, 'w', encoding='utf-8').write(f'<!doctype html><meta charset="utf-8"><body style="margin:0;background:{BG};overflow:hidden">{imgs}')
+    for attempt in range(3):   # a headless browser now and then hangs; give it a minute, then try again
+        if os.path.exists(shot): os.remove(shot)
+        try:
+            subprocess.run([exe, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+                            f'--user-data-dir={CACHE}/_profile{tid}', f'--window-size={w},{h*len(svgs)+240}',
+                            f'--screenshot={shot}', 'file:///' + html], capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired: continue
+        if os.path.exists(shot): break
+    assert os.path.exists(shot), f'{exe} made no screenshot'
+    im = Image.open(shot).convert('RGB')
+    return [im.crop((0, k*h, w, (k+1)*h)).resize((PW*big, PH*big), Image.LANCZOS) for k in range(len(svgs))]
+
+def _sized(spec, big):
+    s = svg(spec)
+    return s if big == 1 else s.replace(f'width="{PW*2}" height="{PH*2}"', f'width="{PW*2*big}" height="{PH*2*big}"')
+
+def render(spec, big=1):
+    """PNG path for a spec, drawn at 2x and scaled down so the edges are smooth. big=3 gives a 3x panel for zooming into."""
+    s = _sized(spec, big); png = _png(spec, s)
+    if not os.path.exists(png): _shoot([s], big)[0].save(png)
     return png
 
 def render_all(specs):
-    with ThreadPoolExecutor(4) as ex: return dict(zip(specs, ex.map(render, specs)))
+    """Render many specs, eight to a browser launch. Returns spec -> PNG path."""
+    out = {sp: (lambda s: (s, _png(sp, s)))(svg(sp)) for sp in specs}
+    todo = [(s, png) for s, png in out.values() if not os.path.exists(png)]
+    def batch(chunk):
+        for (s, png), im in zip(chunk, _shoot([s for s, _ in chunk])): im.save(png)
+    with ThreadPoolExecutor(3) as ex: list(ex.map(batch, [todo[i:i+8] for i in range(0, len(todo), 8)]))
+    return {sp: png for sp, (s, png) in out.items()}
 
 def slide_specs(num, title, nbullets):
     """One spec per bullet for a slide (None if the slide has no drawing)."""
@@ -133,7 +174,7 @@ def slide_specs(num, title, nbullets):
     for s in v: out.append(s or out[-1])
     return out
 
-for _m in ('art_ep1', 'art_ep2', 'art_ep3', 'art_ep4', 'art_ep5', 'art_answers'):
+for _m in ('art_car', 'art_ep1', 'art_ep2', 'art_ep3', 'art_ep4', 'art_ep5', 'art_answers'):
     try: __import__(_m)
     except ModuleNotFoundError as e:
         if e.name != _m: raise
@@ -151,8 +192,13 @@ def check():
     for key, spec in ANSWERS.items():
         assert key in asked, f'ANSWERS has {key} but no practice or quick-fire question is at that turn'
         svg(spec)
+    for name, (kind, states) in MOTION.items():
+        assert name in PICS and kind in ('loop', 'cycle') and states > 1, f'MOTION {name}'
+        svg(at(name, states - 1))
+    import art_car
+    for name, place in WHERE.items(): assert name in PICS and place in art_car.PLACES, f'WHERE {name}: {place}'
     bare = [k for k in titles if k not in SLIDES]
-    return f'{len(PICS)} drawings, {len(SLIDES)} of {len(titles)} slides have one, {n} bullet specs ok, {len(ANSWERS)} of {len(asked)} answers have one. No drawing: {[t for _, t in bare]}'
+    return f'{len(PICS)} drawings, {len(MOTION)} move, {len(WHERE)} have a place on the car, {len(SLIDES)} of {len(titles)} slides have one, {n} bullet specs ok, {len(ANSWERS)} of {len(asked)} answers have one. No drawing: {[t for _, t in bare]}'
 
 if __name__ == '__main__':
     import art as A   # the drawing files register into the imported module, not into __main__

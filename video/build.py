@@ -2,7 +2,7 @@ import os, re, subprocess, sys, json, tempfile, statistics as st
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(__file__))
 from content import EPISODES
-import art
+import art, art_car
 
 HERE=os.path.dirname(os.path.abspath(__file__)).replace(os.sep,'/')
 SRC=HERE+'/../podcast'                       # episode .md and .mp3; the finished .mp4 lands beside them
@@ -135,8 +135,17 @@ def chrome(d,sp):
     d.rounded_rectangle([MX,y,MX+max(6,int((W-2*MX)*sp['prog'])),y+6],3,fill=GOLD)
     for t in sp['ticks']:
         x=MX+int((W-2*MX)*t); d.rectangle([x-1,y-7,x+1,y+13],fill=BG); d.rectangle([x,y-5,x,y+11],fill=MUT)
-def draw(sp,path):
-    im=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(im); k=sp['kind']; maxw=W-2*MX
+def draw(sp,path=None,bare=False):
+    """Draw one scene. Returns the image and where its drawing panel sits (x, y, w, h) or None.
+    bare leaves the panel empty, for the animated build to fill frame by frame."""
+    im=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(im); k=sp['kind']; maxw=W-2*MX; spot=None
+    def panel(x,y,h=art.PH):
+        nonlocal spot
+        spot=(x,y,art.PW*h//art.PH,h)
+        if bare: return
+        p=Image.open(art.render(sp['pic']))
+        if h<p.height: p=p.resize(spot[2:],Image.LANCZOS)
+        im.paste(p,(x,y))
     if k=='title':
         d.text((MX,150),f"The P2 Counter   Episode {sp['num']}",font=F('C600',46),fill=GOLD)
         f=F('C700',170); ls=wrap(d,sp['title'],f,maxw)
@@ -159,9 +168,7 @@ def draw(sp,path):
         y+=22; d.rectangle([MX,y,MX+150,y+6],fill=GOLD); top=y+54
         full=sp['all']
         if sp.get('pic'):   # drawing of the part on the right, notes in a narrower column on the left
-            p=Image.open(art.render(sp['pic'])); ph=min(p.height,H-84-(top-26))
-            if ph<p.height: p=p.resize((p.width*ph//p.height,ph),Image.LANCZOS)
-            im.paste(p,(W-MX-p.width,top-26)); maxw-=art.PW+56
+            ph=min(art.PH,H-84-(top-26)); panel(W-MX-art.PW*ph//art.PH,top-26,ph); maxw-=art.PW+56
         for size in (54,50,46,42,38,34,30):
             bf=F('B500',size); lh=int(size*1.28); gap=int(size*0.62)
             hh=sum(len(wrap(d,b,bf,maxw-70))*lh+gap for b in full)
@@ -201,8 +208,9 @@ def draw(sp,path):
                 for l in al: d.text((MX+44,yy),l,font=af,fill=GOLD); yy+=int(af.size*1.15)
                 yy+=12
                 for l in wl: d.text((MX+44,yy),l,font=wf,fill=DIM); yy+=int(wf.size*1.3)
-                if sp.get('pic'): im.paste(Image.open(art.render(sp['pic'])),(W-MX-art.PW,190))
-            im.save(path); return
+                if sp.get('pic'): panel(W-MX-art.PW,190)
+            if path: im.save(path)
+            return im,spot
         for size in (64,58,52,46):
             qf=F('B500',size); ls=wrap(d,sp['q'],qf,maxw-40)
             if len(ls)<=5: break
@@ -242,8 +250,9 @@ def draw(sp,path):
             f,ls=fit(sp['answer'],(112,88,72,60) if side else (112,88))
             for l in ls: d.text((MX-4,y),l,font=f,fill=GOLD); y+=int(f.size*1.1)
             if y>H-80: print('  does not fit:',sp['q'][:50])
-            if sp.get('pic'): im.paste(Image.open(art.render(sp['pic'])),(W-MX-art.PW,230))
-    im.save(path)
+            if sp.get('pic'): panel(W-MX-art.PW,230)
+    if path: im.save(path)
+    return im,spot
 
 # ---------- scenes ----------
 def clean(s): return re.sub(r'\.$','',s.strip())
@@ -309,6 +318,104 @@ def scenes(E,T,starts,ends,dur,when):
     assert all(n>0 for _,n,_ in out) and sum(n for _,n,_ in out)==total
     return out,total
 
+# ---------- animation ----------
+OF=15                                  # frames a second in the finished video
+HOLD,ZOOM,ZFADE,XF=1.6,1.0,0.35,0.4    # seconds: car on screen, zoom in, end of the zoom fading into the part, fade between scenes
+PLAY,REPLAY=6.0,3.0                    # seconds a drawing moves after it appears, and again when a different part lights up
+def ease(t): t=min(1.0,max(0.0,t)); return t*t*(3-2*t)
+def worked(t):
+    """How far a 'cycle' drawing is into its work, 0 to 1, t seconds into a 3 second cycle: rest, go, hold, back, rest."""
+    return 0.0 if t<0.6 else ease((t-0.6)/0.45) if t<1.05 else 1.0 if t<2.1 else 1-ease((t-2.1)/0.45)
+def places(sc):
+    """Per scene: (first frame of its slide, place on the car) when the slide opens on the see-through car, else None.
+    A slide opens on the car when its drawing has a place, the place is not the one shown last, and the slide lasts 8 seconds."""
+    out=[None]*len(sc); shown=None; i=0
+    while i<len(sc):
+        sp=sc[i][2]; j=i+1
+        if sp['kind']=='teach':
+            while j<len(sc) and sc[j][2]['kind']=='teach' and sc[j][2]['title']==sp['title']: j+=1
+            key=art.WHERE.get(art.parts(sp['pic'])[0]) if sp.get('pic') else None
+            if key and key!=shown and (sc[j-1][0]+sc[j-1][1]-sc[i][0])/FPS>=8:
+                shown=key
+                for q in range(i,j): out[q]=(sc[i][0],key)
+        i=j
+    return out
+def animate(E,sc,total,final,span=None,crf='26'):
+    """Write the video frame by frame: scenes fade into each other, a slide can open on the car and zoom in to its part,
+    and drawings listed in art.MOTION move. span=(a,b) renders only those seconds, for a quick look."""
+    import math
+    step=FPS//OF; loc=places(sc); n0,n1=(int(span[0]*OF),int(span[1]*OF)) if span else (0,-(-total//step))
+    need=set()
+    for (_,_,sp),L in zip(sc,loc):
+        if sp.get('pic'): need.update(art.at(sp['pic'],j) for j in range(art.MOTION.get(art.parts(sp['pic'])[0],(0,1))[1]))
+        if L: need.update((art_car.spec(L[1]),art_car.spec(L[1],False)))
+    art.render_all(sorted(need))
+    cache={}; masks={}
+    def panel(spec,big=1):
+        if (spec,big) not in cache:
+            if len(cache)>80: cache.clear()
+            cache[(spec,big)]=Image.open(art.render(spec,big)).convert('RGB')
+        return cache[(spec,big)]
+    def mask(w,h):
+        if (w,h) not in masks:
+            masks[(w,h)]=Image.new('L',(w,h),0); ImageDraw.Draw(masks[(w,h)]).rounded_rectangle([0,0,w-1,h-1],18*w//art.PW,fill=255)
+        return masks[(w,h)]
+    def zoomed(key,t):
+        cx,cy,zm=art_car.PLACES[key][4],art_car.PLACES[key][5],art_car.PLACES[key][7]
+        e=ease(t); z=1+(zm-1)*e; w,h=art.PW/z,art.PH/z
+        x=min(max((art.PW/2)*(1-e)+cx*e-w/2,0),art.PW-w); y=min(max((art.PH/2)*(1-e)+cy*e-h/2,0),art.PH-h)
+        return panel(art_car.spec(key),3).resize((art.PW,art.PH),Image.BICUBIC,box=(x*3,y*3,(x+w)*3,(y+h)*3))
+    tmp=final.replace('.mp4','.part.mp4'); mp3=f"{SRC}/{E['slug']}.mp3"
+    cut=['-ss',f'{n0/OF:.3f}'] if span else []
+    ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(OF),'-i','-',*cut,'-i',mp3,
+        # Moving pictures cost far more than stills. 720p, 15 frames a second and 32k speech keep an episode under 10 MB.
+        '-vf','scale=1280:720:flags=lanczos,format=yuv420p','-c:v','libx264','-crf',crf,'-tune','animation','-preset','slow','-g',str(OF*60),
+        '-c:a','aac','-b:a','32k',
+        '-t',f'{(n1-n0)/OF if span else total/FPS:.3f}','-movflags','+faststart',tmp],stdin=subprocess.PIPE)
+    i=-1; layer=spot=prev=last=raw=sent=lastkey=lastim=oldlayer=oldp=curp=None; fade0=-999; same=False
+    name=lit=None; t_name=t_lit=jc=0
+    for n in range(n1):
+        f=n*step
+        if i<0 or (i+1<len(sc) and sc[i+1][0]<=f):
+            was=sc[i][2] if i>=0 else None
+            while i+1<len(sc) and sc[i+1][0]<=f: i+=1
+            sp=sc[i][2]; pic=sp.get('pic'); prev=last; fade0=n; oldlayer,oldp=layer,curp; layer,spot=draw(sp,bare=True); lastkey=None
+            # inside one slide only the notes and the drawing fade, so a moving drawing never leaves a ghost of itself
+            same=bool(was and pic and was.get('pic') and was['kind']==sp['kind']=='teach' and was['title']==sp['title'])
+        fading=prev is not None and n-fade0<XF*OF; a=(n-fade0+1)/(XF*OF+1)
+        if not pic: name=None; im=layer
+        else:
+            L=loc[i]; dt=(f-L[0])/FPS if L else 99.0; key=None
+            if dt<HOLD+ZOOM-ZFADE: name=None                      # the car: held with its ring pulsing, then zooming in
+            else:                                                 # the part's own drawing, moving for a while
+                nm=art.parts(pic)[0]
+                if nm!=name: name=nm; lit=pic; t_name=n; t_lit=n-10**6; jc=0
+                elif pic!=lit: lit=pic; t_lit=n
+                kind,ns=art.MOTION.get(nm,(None,1)); go=(n-t_name)/OF<PLAY or (n-t_lit)/OF<REPLAY; j=0
+                if kind=='loop': jc+=go; j=jc%ns
+                elif kind=='cycle' and go: j=round(worked(((n-t_name)/OF if (n-t_name)/OF<PLAY else (n-t_lit)/OF)%3)*(ns-1))
+                p=panel(art.at(pic,j)); key=(i,j)
+            if dt<HOLD: p=Image.blend(panel(art_car.spec(L[1],False)),panel(art_car.spec(L[1])),0.5-0.5*math.cos(2*math.pi*dt/0.9))
+            elif dt<HOLD+ZOOM:
+                z=zoomed(L[1],(dt-HOLD)/ZOOM); left=HOLD+ZOOM-dt; key=None
+                p=Image.blend(z,p,1-left/ZFADE) if left<ZFADE else z
+            curp=p; base=layer
+            if fading and same:
+                key=None; base=Image.blend(oldlayer,layer,a)
+                if dt>=HOLD+ZOOM and oldp is not None: p=Image.blend(oldp,p,a)
+            if key is not None and key==lastkey: im=lastim
+            else:
+                im=base.copy(); x,y,w,h=spot
+                im.paste(p if p.size==(w,h) else p.resize((w,h),Image.LANCZOS),(x,y),mask(w,h))
+            lastkey,lastim=key,im
+        out=Image.blend(prev,im,a) if fading and not same else im
+        last=out
+        if n<n0: continue
+        if out is not sent: raw=out.tobytes(); sent=out
+        ff.stdin.write(raw)
+    ff.stdin.close(); assert ff.wait()==0,'ffmpeg failed'
+    os.replace(tmp,final); print('  wrote',final,round(os.path.getsize(final)/1e6,2),'MB')
+
 def voices(E,T,starts,ends):
     """Check the turn boundaries. The two speakers differ in pitch, so every turn should measure like its own speaker."""
     import numpy as np
@@ -358,16 +465,9 @@ def main(which,mode):
             for idx in [int(x) for x in mode.split(':')[1].split(',')]:
                 draw(sc[idx][2],f"{OUT}/preview-ep{E['num']}-{idx:03d}.png"); print('  preview',idx,sc[idx][2]['kind'],round(sc[idx][0]/FPS,1))
             continue
-        art.render_all(sorted({sp['pic'] for _,_,sp in sc if sp.get('pic')}))
-        with open(f"{wd}/list.txt",'w') as fh:   # one still per scene, held for its exact length
-            for i,(f,n,sp) in enumerate(sc):
-                draw(sp,f"{wd}/s{i:03d}.png"); fh.write(f"file 's{i:03d}.png'\nduration {n/FPS:.6f}\n")
-            fh.write(f"file 's{len(sc)-1:03d}.png'\n")
-        final=f"{SRC}/{E['slug']}.mp4"; tmp=final.replace('.mp4','.part.mp4')
-        # Stills, so 10 frames a second and a keyframe a minute keep 1080p under 10 MB. The audio is 56k mono speech.
-        subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',f"{wd}/list.txt",'-i',f"{SRC}/{E['slug']}.mp3",
-            '-vf','fps=10,format=yuv420p','-c:v','libx264','-crf','24','-preset','slow','-g','600','-c:a','aac','-b:a','40k',
-            '-t',f'{total/FPS:.3f}','-movflags','+faststart',tmp],check=True)
-        os.replace(tmp,final); print('  wrote',final,round(os.path.getsize(final)/1e6,1),'MB')
+        if mode.startswith('clip'):   # clip:240-300 renders those seconds only, into the scratch folder
+            a,b=(float(x) for x in mode.split(':')[1].split('-'))
+            animate(E,sc,total,f"{OUT}/clip-ep{E['num']}.mp4",span=(a,b)); continue
+        animate(E,sc,total,f"{SRC}/{E['slug']}.mp4")
 if __name__=='__main__':
     main(sys.argv[1] if len(sys.argv)>1 else 'all', sys.argv[2] if len(sys.argv)>2 else 'plan')

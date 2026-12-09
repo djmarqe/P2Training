@@ -1,8 +1,15 @@
 """Drawings for episode 3, Under the hood. See art.py for how drawings and SLIDES work."""
-from art import pic, lab, dim, arrow, cross, K, SLIDES
+import math
+from art import pic, lab, dim, arrow, cross, K, SLIDES, MOTION, WHERE, flow
+
+# Motion marks. GAS = light dashes inside a thick hose or pipe, GAP = dark gaps marching along a thin line.
+GAS = 'stroke-width:3;stroke:#D5DCE3;stroke-dasharray:10 9'
+GAP = 'stroke:#17202A;stroke-width:5;stroke-dasharray:5 14;stroke-linecap:butt'
+def _spark(x, y):
+    return f'<path d="M{x-5} {y} l6 6 l-6 5 l6 6" fill="none" stroke="#F1D48A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
 
 @pic
-def sparkplug():
+def sparkplug(m=0):
     x = 230
     threads = ''.join(f'<path class="o thin k-threads" d="M196 {y} L264 {y+8}"/>' for y in range(342, 492, 14))
     ribs = ''.join(f'<path class="o thin" style="stroke:#8793A0" d="M204 {y} H256"/>' for y in range(100, 226, 25))
@@ -23,6 +30,7 @@ def sparkplug():
     {lab('Hex', 330, 299, 292, 290, 'shell')}
     {lab('Center electrode', 330, 520, 236, 538, 'electrode+center')}
     {lab('Ground electrode', 330, 566, 264, 556, 'electrode+ground')}
+    {_spark(229, 548) if m < 0.25 else ''}
     {dim(190, 549, 190, 562, 'gap')}{lab('Gap', 168, 565, k='gap', a='end')}
     '''
 
@@ -43,13 +51,16 @@ def g(k, s, tf=''):
     return f'<g class="{K(k)}"' + (f' transform="{tf}"' if tf else '') + f'>{s}</g>'
 
 @pic
-def engine():
+def engine(m=0):
+    t = m; a = 2 * math.pi * t + math.pi / 4          # crank angle, drawn at 45 degrees when still
+    jx, jy = 250 + 36.8 * math.sin(a), 462 - 36.8 * math.cos(a)   # rod journal
+    py = jy - math.sqrt(84.1**2 - (jx - 250)**2)      # piston pin
     def valve(sx):   # sx = 1 right valve, -1 left valve, mirrored about x=250
         m = lambda x: 250 + sx * (x - 250)
         return (f'<path class="o k-valves" d="M{m(272)} 230 L{m(295)} 165"/>'
                 f'<path class="o k-valves" style="stroke-width:8" d="M{m(259.7)} 225.7 L{m(284.3)} 234.3"/>'
-                f'<ellipse class="b k-cam" cx="{m(300)}" cy="143" rx="13" ry="19" transform="rotate({sx*20} {m(300)} 143)"/>'
-                f'<circle class="o thin dash k-timing" cx="{m(300)}" cy="143" r="30"/>')
+                f'<ellipse class="b k-cam" cx="{m(300)}" cy="143" rx="13" ry="19" transform="rotate({sx*20 + 180*t:.1f} {m(300)} 143)"/>'
+                f'<circle class="o thin dash k-timing" style="{flow(3*t)}" cx="{m(300)}" cy="143" r="30"/>')
     eng = f'''
     <path class="b k-pan" d="M150 500 H350 V545 Q350 590 305 590 H195 Q150 590 150 545 Z"/>
     <rect class="b k-block" x="150" y="250" width="200" height="250"/>
@@ -59,14 +70,14 @@ def engine():
     <path class="d k-head" d="M205 250 L212 236 L246 222 H254 L288 236 L295 250 Z"/>
     <path class="o" d="M160 170 V128 Q160 100 190 100 H310 Q340 100 340 128 V170"/>
     {valve(1)}{valve(-1)}
-    <path class="o thin dash k-timing" d="M172 150 L220 455 M328 150 L280 455 M205 114 H295"/>
-    <circle class="o thin dash k-timing" cx="250" cy="462" r="32"/>
-    <rect class="b k-piston" x="208" y="318" width="84" height="56" rx="5"/>
-    <path class="o thin k-piston" d="M208 329 H292 M208 338 H292 M208 347 H292"/>
-    <path class="o k-rod" style="stroke-width:13" d="M250 356 L276 436"/>
-    <circle class="b k-rod" cx="250" cy="356" r="8"/>
-    <path class="o k-crank" style="stroke-width:18" d="M250 462 L276 436"/>
-    <circle class="b k-crank" cx="250" cy="462" r="20"/><circle class="b k-crank" cx="276" cy="436" r="11"/>
+    <path class="o thin dash k-timing" style="{flow(3*t)}" d="M172 150 L220 455 M280 455 L328 150 M295 114 H205"/>
+    <circle class="o thin dash k-timing" style="{flow(3*t)}" cx="250" cy="462" r="32"/>
+    <rect class="b k-piston" x="208" y="{py-38:.1f}" width="84" height="56" rx="5"/>
+    <path class="o thin k-piston" d="M208 {py-27:.1f} H292 M208 {py-18:.1f} H292 M208 {py-9:.1f} H292"/>
+    <path class="o k-rod" style="stroke-width:13" d="M250 {py:.1f} L{jx:.1f} {jy:.1f}"/>
+    <circle class="b k-rod" cx="250" cy="{py:.1f}" r="8"/>
+    <path class="o k-crank" style="stroke-width:18" d="M250 462 L{jx:.1f} {jy:.1f}"/>
+    <circle class="b k-crank" cx="250" cy="462" r="20"/><circle class="b k-crank" cx="{jx:.1f}" cy="{jy:.1f}" r="11"/>
     <path class="o k-oilpump" d="M178 500 V566 H215"/>
     <rect class="b k-oilpump" x="212" y="556" width="62" height="18" rx="4"/>
     <circle class="b k-oilpump" cx="178" cy="496" r="15"/>'''
@@ -82,11 +93,12 @@ def engine():
     {lab('Oil pump', 440, 560, 254, 579, 'oilpump')}
     '''
 
-def _timing(chain):
+def _timing(chain, m=0):
     path = 'M266 524 A34 34 0 0 0 334 524 L440 365 L438 225 L361 146 A62 62 0 1 0 239 146 L246 330 Z' if not chain else \
            'M266 524 A34 34 0 0 0 334 524 L361 146 A62 62 0 1 0 239 146 Z'
     k = 'chain' if chain else 'belt'
-    s = f'<path class="o k-{k}" style="stroke-width:13;' + ('stroke-dasharray:7 8;stroke-linecap:butt' if chain else 'stroke:#7C8894') + f'" d="{path}"/>'
+    s = f'<path class="o k-{k}" style="stroke-width:13;' + (f'stroke-dasharray:7 8;stroke-linecap:butt;{flow(m, 15)}' if chain else 'stroke:#7C8894') + f'" d="{path}"/>'
+    if not chain: s += f'<path class="o" style="stroke:#3A4654;stroke-width:7;stroke-dasharray:4 15;stroke-linecap:butt;{flow(m)}" d="{path}"/>'   # teeth going round
     s += '''<circle class="b k-camsp" cx="300" cy="135" r="56"/><circle class="d thin k-camsp" cx="300" cy="135" r="12"/>
     <circle class="b k-cranksp" cx="300" cy="524" r="27"/><circle class="d thin k-cranksp" cx="300" cy="524" r="9"/>'''
     if chain:
@@ -111,9 +123,9 @@ def _timing(chain):
     return s
 
 @pic
-def timing(): return _timing(False)
+def timing(m=0): return _timing(False, m)
 @pic
-def chain(): return _timing(True)
+def chain(m=0): return _timing(True, m)
 
 @pic
 def gaskets():
@@ -190,7 +202,7 @@ def oil():
     '''
 
 @pic
-def cooling():
+def cooling(m=0):
     fins = ''.join(f'<path class="o thin" style="stroke:#6F7D8B" d="M{x} 236 V464"/>' for x in range(572, 648, 13))
     hfin = ''.join(f'<path class="o thin" style="stroke:#6F7D8B" d="M{x} 76 V134"/>' for x in range(62, 150, 13))
     hose = 'stroke-width:13;stroke:#7C8894'
@@ -198,6 +210,7 @@ def cooling():
     <g class="k-hoses"><path class="o" style="{hose}" d="M374 262 C450 262 470 222 560 222"/>
     <path class="o" style="{hose}" d="M560 486 C480 486 450 442 384 442"/>
     <path class="o" d="M392 251 V273 M540 212 V234 M540 475 V497 M404 434 V458"/></g>
+    <path class="o" style="{GAS};{flow(m)}" d="M374 262 C450 262 470 222 560 222 M560 486 C480 486 450 442 384 442"/>
     <g class="k-heater"><path class="o" style="stroke-width:7;stroke:#7C8894" d="M150 92 H216 V230 M150 120 H184 V230"/>
     <rect class="b" x="50" y="70" width="100" height="70" rx="6"/>{hfin}</g>
     <rect class="b k-engine" x="150" y="230" width="190" height="240" rx="8"/>
@@ -234,11 +247,12 @@ def coolant():
             + lab('50/50', 360, 165, a='middle', cls='big') + '</g>')
 
 @pic
-def fuel():
+def fuel(m=0):
     inj = ''.join(f'<rect class="b k-injectors" x="{x-7}" y="160" width="14" height="42" rx="3"/>' for x in (416, 476, 536, 596))
     return f'''
-    <path class="o thin dash k-regulator" d="M346 150 H60 V380"/>
+    <path class="o thin dash k-regulator" style="{flow(m)}" d="M346 150 H60 V380"/>
     <path class="o" d="M160 374 V320 H330 M410 320 H670 V150 H630"/>
+    <path class="o" style="{GAP};{flow(m)}" d="M160 374 V320 H330 M410 320 H670 V150 H630"/>
     <rect class="b k-tank" x="36" y="380" width="270" height="180" rx="26"/>
     <rect class="w k-seal" x="128" y="372" width="64" height="11" rx="4"/>
     <rect class="b k-pump" x="140" y="400" width="40" height="116" rx="8"/>
@@ -263,14 +277,14 @@ def fuel():
     '''
 
 @pic
-def injector():
+def injector(m=0):
     return f'''
     <rect class="b k-rail" x="110" y="60" width="280" height="64" rx="12"/>
     <path class="b k-rail" d="M216 124 V176 H228 V124 M272 124 V176 H284 V124"/>
     <rect class="b k-manifold" x="110" y="404" width="118" height="130"/><rect class="b k-manifold" x="272" y="404" width="118" height="130"/>
     <g class="k-injector"><rect class="b" x="236" y="146" width="28" height="90"/>
     <rect class="b" x="214" y="232" width="72" height="140" rx="8"/><path class="b" d="M286 252 H340 V296 H286"/>
-    <rect class="b" x="236" y="372" width="28" height="84"/><path class="o thin dash" d="M242 462 L226 520 M258 462 L274 520"/></g>
+    <rect class="b" x="236" y="372" width="28" height="84"/><path class="o thin dash" style="{flow(m)}" d="M242 462 L226 520 M258 462 L274 520"/></g>
     <rect class="d k-orings" x="228" y="152" width="44" height="13" rx="6"/>
     <rect class="d k-orings" x="228" y="414" width="44" height="13" rx="6"/>
     <path class="o k-clip" d="M204 150 V196 H224"/>
@@ -302,8 +316,9 @@ def _plug(x, y=430):
             f'<rect class="b thin" x="{x-6}" y="{y+32}" width="12" height="18"/>')
 
 @pic
-def ignition():
+def ignition(m=0):
     wire = lambda tx, ty, px: f'<path class="o" style="stroke-width:5;stroke:#7C8894" d="M{tx} {ty} C{tx} {ty-70} {px} 300 {px} 430"/>'
+    fire = lambda xs: _spark(xs[int(m * 4) % 4], 486)
     c1 = ''.join(wire(t, 170, p) for t, p in zip((93, 113, 137, 157), (45, 98, 152, 205))) + ''.join(_plug(p) for p in (45, 98, 152, 205))
     c1 += '''<path class="o" style="stroke-width:5;stroke:#7C8894" d="M125 160 C125 100 205 130 205 236"/>
     <path class="b" d="M80 252 V206 Q80 186 100 186 H150 Q170 186 170 206 V252 Z"/>
@@ -317,25 +332,25 @@ def ignition():
     c3 = ''.join(f'<rect class="b" x="{x-15}" y="236" width="30" height="84" rx="6"/><rect class="b" x="{x-8}" y="222" width="16" height="14"/>'
                  f'<rect class="d" x="{x-8}" y="320" width="16" height="110"/>' + _plug(x) for x in (523, 571, 619, 667))
     t = lambda x, a, b_, c='': lab(a, x, 76, a='middle', cls='big') + lab(b_, x, 540, a='middle', cls='sm') + lab(c, x, 570, a='middle', cls='sm')
+    c1 += fire((45, 98, 152, 205)); c2 += fire((285, 335, 385, 435)); c3 += fire((523, 571, 619, 667))
     return (g('dist', c1 + t(125, 'Distributor', 'Cap, rotor, plug wires,', 'single coil'))
             + g('dis', c2 + t(360, 'DIS', 'Coil packs, plug wires', 'No cap, no rotor'))
             + g('cop', c3 + t(595, 'Coil on plug', 'One coil per plug', 'No plug wires')))
 
 @pic
-def pickup():
-    import math
+def pickup(m=0):
     star = ' '.join(f'{180 + r*math.cos(i*math.pi/8):.1f},{330 + r*math.sin(i*math.pi/8):.1f}' for i in range(16) for r in ((62,) if i % 2 == 0 else (34,)))
     teeth = ''.join(f'<path class="o" style="stroke-width:9;stroke-linecap:butt" d="M{540 + 72*math.cos(a):.1f} {400 + 72*math.sin(a):.1f} L{540 + 88*math.cos(a):.1f} {400 + 88*math.sin(a):.1f}"/>'
                     for a in (i*math.pi/10 for i in range(20)))
     return f'''<g class="k-dist">
     <circle class="b" cx="180" cy="330" r="130"/><circle class="d" cx="180" cy="330" r="112"/>
-    <polygon class="b" points="{star}"/><circle class="d thin" cx="180" cy="330" r="13"/>
+    <g transform="rotate({45*m:.1f} 180 330)"><polygon class="b" points="{star}"/></g><circle class="d thin" cx="180" cy="330" r="13"/>
     {lab('Inside a distributor', 180, 150, a='middle', cls='big')}</g>
     <g class="k-pickup"><rect class="b" x="252" y="306" width="34" height="48" rx="5"/><rect class="b" x="244" y="323" width="10" height="14"/>
     {lab('Pick-up coil', 180, 540, 268, 354, a='middle')}</g>
     <g class="k-cranksensor"><rect class="b" x="524" y="236" width="32" height="70" rx="6"/><path class="o thin" d="M540 236 C540 200 600 220 610 190"/>
     {lab('Crank sensor', 540, 150, a='middle', cls='big')}</g>
-    <circle class="b" cx="540" cy="400" r="72"/>{teeth}<circle class="d thin" cx="540" cy="400" r="16"/>
+    <circle class="b" cx="540" cy="400" r="72"/><g transform="rotate({36*m:.1f} 540 400)">{teeth}</g><circle class="d thin" cx="540" cy="400" r="16"/>
     {lab('Crankshaft', 540, 540, a='middle')}
     '''
 
@@ -355,13 +370,14 @@ def plugwire():
     '''
 
 @pic
-def exhaust():
+def exhaust(m=0):
     pipe = 'stroke-width:16;stroke:#7C8894'
     hang = ''.join(f'<path class="o thin" d="M{x} 222 V200 M{x} 250 V{b}"/><rect class="d" x="{x-13}" y="218" width="26" height="36" rx="9"/>' for x, b in ((150, 292), (525, 292), (605, 262), (680, 300)))
     flex = ''.join(f'<path class="o thin" d="M{x} 286 L{x+14} 314 M{x+14} 286 L{x} 314"/>' for x in range(192, 248, 14))
     o2 = lambda x: f'<rect class="b" x="{x-6}" y="262" width="12" height="32" rx="3"/><rect class="b" x="{x-10}" y="270" width="20" height="10" rx="2"/><path class="o thin" d="M{x} 262 q4 -22 22 -26"/>'
     return f'''
     <path class="o" style="{pipe}" d="M75 250 V300 H690"/>
+    <path class="o" style="{GAS};{flow(m)}" d="M75 250 V300 H690"/>
     <g class="k-manifold"><rect class="b" x="40" y="186" width="74" height="66" rx="8"/><path class="o thin" d="M58 186 V252 M77 186 V252 M96 186 V252"/></g>
     <g class="k-flex"><rect class="b" x="190" y="286" width="58" height="28"/>{flex}</g>
     <path class="b k-cat" d="M290 300 L306 270 H374 L390 300 L374 330 H306 Z"/>
@@ -382,15 +398,17 @@ def exhaust():
     '''
 
 @pic
-def pcv():
+def pcv(m=0):
     return f'''
     <path class="o" style="stroke-width:22;stroke:#7C8894" d="M200 125 H600 V300"/>
+    <path class="o" style="{GAS};{flow(m)}" d="M200 125 H600 V300"/>
     <rect class="b" x="40" y="80" width="170" height="92" rx="10"/><text class="t sm" x="125" y="134" text-anchor="middle">Air cleaner</text>
     <rect class="b k-intake" x="470" y="300" width="220" height="80" rx="10"/><text class="t sm k-intake" x="580" y="348" text-anchor="middle">Intake manifold</text>
     <rect class="b" x="100" y="400" width="340" height="170" rx="8"/><text class="t" x="270" y="496" text-anchor="middle">Engine</text>
     <path class="b" d="M120 400 V356 Q120 330 146 330 H394 Q420 330 420 356 V400 Z"/><text class="t sm" x="262" y="376" text-anchor="middle">Valve cover</text>
     <path class="o k-breather" style="stroke-width:10" d="M112 172 C112 240 150 270 150 330"/>
     <path class="o k-hose" style="stroke-width:10" d="M380 290 C380 240 500 240 500 300"/>
+    <path class="o" style="{GAP};{flow(m)}" d="M112 172 C112 240 150 270 150 330 M380 290 C380 240 500 240 500 300"/>
     <rect class="b k-valve" x="367" y="288" width="26" height="44" rx="6"/>
     {lab('Fresh-air breather hose', 152, 198, 126, 222, 'breather')}
     {lab('PCV valve', 352, 302, 367, 312, 'valve', a='end')}
@@ -398,12 +416,13 @@ def pcv():
     '''
 
 @pic
-def egr():
+def egr(m=0):
     run = ''.join(f'<rect class="b k-intake" x="{x}" y="216" width="34" height="116"/>' for x in (170, 240, 310, 380))
     stub = ''.join(f'<rect class="b k-exhaust" x="{x}" y="420" width="34" height="72"/>' for x in (190, 260, 330))
     return f'''{run}{stub}
     <g class="k-flow"><path class="o" style="stroke-width:10" d="M400 520 H580 V232"/>{arrow(596, 470, 596, 300)}{arrow(548, 180, 486, 180)}
     {lab('Exhaust gas', 562, 466, k='flow', a='end')}</g>
+    <path class="o" style="{GAP};{flow(m)}" d="M400 520 H580 V232"/>
     <rect class="b k-intake" x="130" y="120" width="340" height="100" rx="22"/><text class="t k-intake" x="300" y="180" text-anchor="middle">Intake manifold</text>
     <rect class="b" x="130" y="330" width="340" height="92"/><text class="t" x="300" y="386" text-anchor="middle">Cylinder head</text>
     <rect class="b k-exhaust" x="160" y="490" width="280" height="62" rx="12"/><text class="t k-exhaust" x="300" y="531" text-anchor="middle">Exhaust manifold</text>
@@ -413,10 +432,11 @@ def egr():
     '''
 
 @pic
-def evap():
+def evap(m=0):
     dots = ''.join(f'<circle class="dot" cx="{x}" cy="{y}" r="3"/>' for x in range(348, 424, 16) for y in range(270, 366, 16))
     return f'''
     <path class="o" d="M220 400 V310 H330 M380 250 V150 H430 M490 150 H570 M430 340 H500 M560 340 H620"/>
+    <path class="o" style="{GAP};{flow(m)}" d="M220 400 V310 H330 M380 250 V150 H430 M490 150 H570"/>
     <path class="o" style="stroke-width:20;stroke:#7C8894" d="M96 402 L70 304"/>
     <rect class="b k-tank" x="40" y="400" width="270" height="170" rx="26"/><text class="t k-tank" x="175" y="494" text-anchor="middle">Fuel tank</text>
     <rect class="b k-cap" x="38" y="270" width="58" height="32" rx="8"/>
@@ -445,6 +465,13 @@ def module():
     <g class="k-tps"><rect class="b" x="640" y="240" width="54" height="60" rx="8"/><rect class="b" x="652" y="300" width="30" height="22" rx="4"/>
     {lab('Throttle position sensor', 686, 120, 668, 240, a='end')}</g>
     '''
+
+MOTION.update({'engine': ('loop', 24), 'timing': ('loop', 8), 'chain': ('loop', 8), 'cooling': ('loop', 8), 'fuel': ('loop', 8),
+               'injector': ('loop', 8), 'ignition': ('loop', 16), 'sparkplug': ('loop', 8), 'pickup': ('loop', 8), 'exhaust': ('loop', 8),
+               'pcv': ('loop', 8), 'egr': ('loop', 8), 'evap': ('loop', 8)})
+WHERE.update({'engine': 'engine', 'timing': 'engine', 'chain': 'engine', 'gaskets': 'engine', 'crank': 'engine', 'injector': 'engine',
+              'ignition': 'engine', 'pickup': 'engine', 'sparkplug': 'engine', 'plugwire': 'engine', 'pcv': 'engine', 'egr': 'engine',
+              'cooling': 'cooling', 'fuel': 'fuel', 'exhaust': 'exhaust', 'evap': 'evap'})
 
 SLIDES.update({
  (3, 'Engine mechanical: know the major parts'): ['engine:block+crank+rod+piston', 'engine:cam+head+valves+timing', 'engine:oilpump'],

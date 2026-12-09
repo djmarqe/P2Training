@@ -1,0 +1,50 @@
+"""The see-through car that shows where a part sits before its own drawing appears. See art.py.
+
+A drawing gets a place with WHERE['drawing'] = 'place'. Each place below is the car with some of
+its parts lit, a label and a ring; the build holds on it, then zooms in on the ring.
+"""
+from art import PICS, K, lab
+
+def _wheel(cx, k):
+    return (f'<circle class="o" cx="{cx}" cy="408" r="62"/><circle class="o thin" cx="{cx}" cy="408" r="44"/>'
+            f'<circle class="b {K(k)}" cx="{cx}" cy="408" r="30"/><circle class="d thin" cx="{cx}" cy="408" r="8"/>'
+            f'<path class="b {K(k)}" d="M{cx+12} 376 Q{cx+38} 386 {cx+40} 412 L{cx+22} 414 Q{cx+20} 398 {cx+4} 392 Z"/>')
+
+def _car():
+    return ('<text class="t big" x="360" y="92" text-anchor="middle">Where it is on the car</text>'
+            '<path class="o" d="M60 400 L60 352 Q62 322 110 312 L232 292 L302 216 Q320 200 350 200 L470 200 Q510 202 540 236 '
+            'L590 290 L650 300 Q668 304 668 330 L668 400 L600 400 A70 70 0 0 0 460 400 L260 400 A70 70 0 0 0 120 400 Z"/>'
+            '<path class="o thin" d="M316 224 L352 216 L400 216 L400 286 L262 286 Z M414 216 L468 216 Q500 218 520 240 L556 286 L414 286 Z"/>'
+            '<path class="o thin" d="M30 472 L690 472"/>'
+            '<rect class="b k-radiator" x="84" y="324" width="12" height="56" rx="3"/>'
+            '<g class="k-engine"><rect class="b" x="112" y="324" width="116" height="60" rx="6"/><rect class="b" x="124" y="312" width="92" height="14" rx="4"/></g>'
+            '<rect class="b k-dash" x="252" y="290" width="36" height="26" rx="5"/>'
+            '<path class="o thin k-fuelline" d="M396 352 L380 322 H250 L228 336"/>'
+            '<path class="b k-trans" d="M230 330 L262 334 L335 348 L335 376 L262 388 L230 388 Z"/>'
+            '<path class="b k-shaft" d="M335 356 L492 394 L492 406 L335 368 Z"/>'
+            '<ellipse class="b k-diff" cx="510" cy="404" rx="24" ry="20"/>'
+            '<rect class="b k-tank" x="396" y="338" width="60" height="32" rx="8"/>'
+            '<rect class="b k-canister" x="462" y="340" width="20" height="24" rx="4"/>'
+            '<g class="k-exhaust"><path class="o" d="M200 400 L262 424 L380 424 M440 424 L470 424 M592 424 L664 424"/>'
+            '<rect class="b" x="290" y="415" width="40" height="18" rx="6"/><rect class="b" x="380" y="413" width="60" height="22" rx="8"/></g>'
+            + _wheel(190, 'fbrake') + _wheel(530, 'rbrake'))
+
+# place -> (lit parts, label, label x, label y, ring x, ring y, ring radius, zoom)
+PLACES = {
+    'engine':  ('engine', 'Engine', 150, 236, 170, 350, 78, 2.3),
+    'cooling': ('radiator', 'Cooling system', 150, 236, 100, 352, 56, 2.3),
+    'fuel':    ('tank+fuelline', 'Fuel system', 330, 566, 426, 354, 52, 1.7),
+    'exhaust': ('exhaust', 'Exhaust system', 330, 566, 410, 424, 56, 1.6),
+    'evap':    ('tank+canister', 'EVAP system', 420, 566, 448, 354, 58, 2.2),
+    'dash':    ('dash', 'Evaporator', 150, 236, 270, 303, 44, 2.6),
+}
+
+def _place(key):
+    lit, label, lx, ly, rx, ry, rr, _ = PLACES[key]; k = lit.split('+')[0]
+    return (_car() + f'<circle class="{K(k)}" cx="{rx}" cy="{ry}" r="{rr}" fill="none" stroke="none" stroke-width="6"/>'
+            + lab(label, lx, ly, rx, ry, k, 'middle'))
+for _k in PLACES: PICS[f'car-{_k}'] = (lambda _k=_k: _place(_k))
+
+def spec(key, lit=True):
+    """The car drawing for a place, with its parts lit or not."""
+    return f'car-{key}' + (':' + PLACES[key][0] if lit else '')
