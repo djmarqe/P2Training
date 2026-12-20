@@ -20,6 +20,12 @@ def _car():
             '<path class="o thin" d="M30 472 L690 472"/>'
             '<rect class="b k-radiator" x="84" y="324" width="12" height="56" rx="3"/>'
             '<g class="k-engine"><rect class="b" x="112" y="324" width="116" height="60" rx="6"/><rect class="b" x="124" y="312" width="92" height="14" rx="4"/></g>'
+            '<rect class="b k-condenser" x="74" y="332" width="6" height="44" rx="2"/>'
+            '<path class="o thin k-belt" d="M114 336 V372 M130 336 V372"/>'
+            '<circle class="b k-alternator" cx="122" cy="336" r="8"/><circle class="b k-compressor" cx="122" cy="372" r="8"/>'
+            '<rect class="b k-starter" x="202" y="372" width="26" height="10" rx="4"/>'
+            '<rect class="b k-battery" x="222" y="298" width="24" height="18" rx="3"/>'
+            '<rect class="b k-lamps" x="64" y="338" width="7" height="14" rx="3"/><rect class="b k-lamps" x="657" y="316" width="8" height="18" rx="3"/>'
             '<rect class="b k-dash" x="252" y="290" width="36" height="26" rx="5"/>'
             '<path class="o thin k-fuelline" d="M396 352 L380 322 H250 L228 336"/>'
             '<path class="b k-trans" d="M230 330 L262 334 L335 348 L335 376 L262 388 L230 388 Z"/>'
@@ -48,6 +54,11 @@ PLACES = {
     'rbrake':  ('rbrake', 'Drum brake', 470, 566, 530, 408, 80, 2.8),
     'susp':    ('strut', 'Suspension', 150, 236, 192, 352, 60, 2.6),
     'wheel':   ('fwheel', 'Wheel', 250, 566, 190, 408, 84, 2.4),
+    'ac':      ('condenser+compressor+dash', 'Air conditioning', 150, 236, 110, 354, 60, 2.0),
+    'bulbs':   ('lamps', 'Bulbs', 150, 236, 68, 345, 30, 2.2),
+    'battery': ('battery', 'Battery', 150, 236, 234, 307, 30, 2.6),
+    'charging': ('alternator+starter', 'Alternator and starter', 130, 236, 170, 354, 72, 2.3),
+    'belt':    ('belt+alternator+compressor', 'Drive belt', 150, 236, 122, 354, 40, 2.6),
 }
 
 def _place(key):

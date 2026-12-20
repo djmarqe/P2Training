@@ -1,8 +1,9 @@
 """Drawings for episode 5, Wires, cold air and the rest. See art.py for how drawings and SLIDES work."""
 import math
-from art import pic, lab, dim, arrow, cross, K, SLIDES
+from art import pic, lab, dim, arrow, cross, K, SLIDES, MOTION, WHERE, flow
 
 GLASS = 'style="fill:#1C2732"'
+GAP = 'stroke:#17202A;stroke-width:5;stroke-dasharray:5 14;stroke-linecap:butt'   # dark gaps marching along a line: something flowing
 
 # ---------- HVAC ----------
 def _coil(x, y, w, h, k, upright, name):
@@ -11,7 +12,7 @@ def _coil(x, y, w, h, k, upright, name):
     return (f'<g class="k-{k}"><rect class="b" x="{x}" y="{y}" width="{w}" height="{h}" rx="8"/>{fins}'
             f'<rect class="b" style="stroke:none" x="{x+6}" y="{y+h/2-26}" width="{w-12}" height="52"/>{lab(name, x + w/2, y + h/2 + 9, a="middle")}</g>')
 
-def _ac(txv):
+def _ac(txv, m=0):   # m: refrigerant goes round the loop
     if txv:
         top = 'M130 220 V110 H215 M275 110 H440 M490 110 H590 V220'
         low = 'M590 440 V480 H400 V510'
@@ -30,6 +31,7 @@ def _ac(txv):
         name = ('Orifice tube', 'system')
     return f'''
     <path class="o k-lines" d="{top} {low} M320 510 V480 H130 V440"/>
+    <path class="o" style="{GAP};{flow(m)}" d="{top} {low} M320 510 V480 H130 V440"/>
     {arrow(250, 480, 205, 480, 'lines')}{arrow(310, 110, 355, 110, 'lines')}{arrow(590, 150, 590, 195, 'lines')}
     {_coil(50, 220, 160, 220, 'condenser', False, 'Condenser')}{_coil(510, 220, 160, 220, 'evaporator', True, 'Evaporator')}
     {dev}
@@ -41,10 +43,10 @@ def _ac(txv):
     '''
 
 @pic
-def ac_ot(): return _ac(False)
+def ac_ot(m=0): return _ac(False, m)
 
 @pic
-def ac_txv(): return _ac(True)
+def ac_txv(m=0): return _ac(True, m)
 
 def _cyl(cx, name, k, l1, l2, fit):
     return f'''<g class="k-{k}">
@@ -105,9 +107,10 @@ def _gnd(x, y, k=''):
     return f'<path class="o {K(k)}" d="M{x} {y} V{y+16} M{x-24} {y+16} H{x+24} M{x-15} {y+28} H{x+15} M{x-6} {y+40} H{x+6}"/>'
 
 @pic
-def short():
+def short(m=0):   # m: current runs through the fuse to the device, and down the short to ground
     return f'''
     <g class="k-wire"><path class="o" d="M105 250 V150 H250 M330 150 H560 V262"/>{lab('Wiring', 495, 126, a='middle')}</g>
+    <path class="o" style="{GAP};{flow(m)}" d="M105 250 V150 H250 M330 150 H560 V262"/>
     <path class="o" d="M105 400 V470 M560 338 V470"/>{_gnd(105, 470)}{_gnd(560, 470)}
     <rect class="b" x="60" y="250" width="90" height="150" rx="8"/>{lab('+', 105, 292, a='middle', cls='big')}{lab('&#8722;', 105, 388, a='middle', cls='big')}
     {lab('Battery', 166, 334)}
@@ -116,6 +119,7 @@ def short():
     {lab('Fuse', 290, 106, a='middle')}</g>
     <circle class="b" cx="560" cy="300" r="38"/><path class="o thin" d="M534 274 L586 326 M586 274 L534 326"/>{lab('Device', 610, 309)}
     <g class="k-short"><path class="o" d="M430 150 V196 L410 232 L450 272 L430 308 V360"/>{_gnd(430, 360)}
+    <path class="o" style="{GAP};{flow(m)}" d="M430 158 V196 L410 232 L450 272 L430 308 V360"/>
     <circle class="dot" cx="430" cy="150" r="8"/>{lab('Short to ground', 394, 262, a='end')}</g>
     '''
 
@@ -208,7 +212,7 @@ def soc():
     '''
 
 @pic
-def charging():
+def charging(m=0):   # m: the starter throws its pinion gear out
     vents = ''.join(f'<path class="o thin" d="M{x} 160 V250"/>' for x in (150, 168, 186, 204, 238, 256, 274, 292))
     teeth = ''.join(f'<path class="o thin" style="stroke:#2E3C4A" d="M290 {y} H330"/>' for y in range(528, 576, 8))
     return f'''
@@ -226,7 +230,8 @@ def charging():
     <rect class="b" x="400" y="500" width="220" height="90" rx="14"/><path class="o thin" d="M596 502 V588"/>
     <rect class="w" x="588" y="456" width="24" height="9"/><rect class="w" x="588" y="478" width="24" height="9"/>
     <rect class="b" x="430" y="446" width="160" height="52" rx="10"/>{lab('Solenoid', 410, 452, 432, 468, a='end')}
-    <g class="k-pinion"><rect class="w" x="290" y="520" width="40" height="56" rx="3"/>{teeth}{lab('Pinion gear', 270, 556, 290, 548, a='end')}</g></g>
+    <rect class="b k-pinion" x="{308 - 44*m:.1f}" y="538" width="{22 + 44*m:.1f}" height="20"/>
+    <g class="k-pinion"><g transform="translate({-44*m:.1f} 0)"><rect class="w" x="290" y="520" width="40" height="56" rx="3"/>{teeth}</g>{lab('Pinion gear', 236, 556, a='end')}</g></g>
     '''
 
 @pic
@@ -356,7 +361,7 @@ def _beltpath(P):
     return d
 
 @pic
-def beltdrive():
+def beltdrive(m=0):   # m: the belt runs round the pulleys
     crank, tens, alt, idler, ps, ac = (330, 500, 64, 1), (188, 335, 32, -1), (150, 150, 38, 1), (345, 225, 34, -1), (540, 140, 46, 1), (575, 410, 52, 1)
     def pulley(p, k=''):
         return f'<g class="{K(k)}"><circle class="b" cx="{p[0]}" cy="{p[1]}" r="{p[2]}"/><circle class="d thin" cx="{p[0]}" cy="{p[1]}" r="{max(7, p[2]*.22):.0f}"/></g>'
@@ -364,6 +369,7 @@ def beltdrive():
     <g class="k-tensioner"><path class="o" style="stroke-width:16" d="M188 335 L112 408"/><circle class="b" cx="112" cy="408" r="15"/></g>
     {pulley(crank, 'crank')}{pulley(alt, 'acc')}{pulley(ps, 'acc')}{pulley(ac, 'acc')}{pulley(tens, 'tensioner')}{pulley(idler, 'idler')}
     <path class="o k-belt" style="stroke-width:9" d="{_beltpath([crank, tens, alt, idler, ps, ac])}"/>
+    <path class="o" style="stroke:#17202A;stroke-width:10;stroke-dasharray:4 15;stroke-linecap:butt;{flow(m)}" d="{_beltpath([crank, tens, alt, idler, ps, ac])}"/>
     {lab('Crank', 330, 600, a='middle', k='crank')}{lab('Alternator', 150, 86, a='middle', k='acc')}{lab('Power steering', 540, 68, a='middle', k='acc')}
     {lab('A/C', 646, 420, k='acc')}{lab('Tensioner', 138, 296, 162, 316, 'tensioner', a='end')}{lab('Idler pulley', 345, 160, a='middle', k='idler')}
     '''
@@ -379,6 +385,10 @@ def refinish():
     <g class="k-base"><rect class="w" x="40" y="160" width="420" height="50"/>{lab('Base coat', 500, 194, 460, 185)}</g>
     <g class="k-clear"><rect class="o" style="fill:rgba(255,255,255,.07)" x="40" y="110" width="420" height="50"/>{lab('Clear coat', 500, 144, 460, 135)}</g>
     '''
+
+MOTION.update({'ac-ot': ('loop', 8), 'ac-txv': ('loop', 8), 'short': ('loop', 8), 'beltdrive': ('loop', 8), 'charging': ('cycle', 7)})
+WHERE.update({'ac-ot': 'ac', 'ac-txv': 'ac', 'bulbs': 'bulbs', 'battery': 'battery', 'battery-agm': 'battery', 'charging': 'charging',
+              'belts': 'belt', 'beltdrive': 'belt'})
 
 SLIDES.update({
  (5, 'HVAC: two system designs'): ['ac-ot', 'ac-ot:accumulator+orifice', 'ac-txv:drier+txv', None],
