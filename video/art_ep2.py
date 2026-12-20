@@ -1,5 +1,5 @@
 """Drawings for episode 2, The counter. See art.py for how drawings and SLIDES work."""
-from art import pic, lab, dim, arrow, cross, K, SLIDES
+from art import pic, lab, dim, arrow, cross, K, SLIDES, MOTION, flow
 
 def dk(text, x, y, a='start', size=24):
     """Dark text for light paper, labels and screens. It stays dark when the part is lit."""
@@ -201,11 +201,12 @@ def cans_before(): return _cans(16, 16)
 def cans_after(): return _cans(15, 4)
 
 @pic
-def fifo():
+def fifo(m=0):   # m: the front box sells, the rest move up one place, a new box comes in at the back
     s = lab('First in, first out', 360, 80, a='middle', cls='big')
-    for i in range(5):
+    for i in range(6):
         k = 'old' if i < 3 else 'new'
-        s += f'<rect class="b k-{k}" x="{110 + i*100}" y="300" width="88" height="110" rx="6"/>'
+        o = 1 - m if i == 0 else m if i == 5 else 1
+        s += f'<rect class="b k-{k}" style="opacity:{o:.2f}" x="{110 + (i - m)*100:.1f}" y="300" width="88" height="110" rx="6"/>'
     s += '<path class="o" style="stroke-width:8" d="M90 416 H640"/>'
     s += f'<path class="o thin k-old" d="M110 286 V274 H398 V286"/>{lab("Existing stock", 254, 250, k="old", a="middle")}'
     s += f'<path class="o thin k-new" d="M410 286 V274 H598 V286"/>{lab("New stock", 504, 250, k="new", a="middle")}'
@@ -215,7 +216,7 @@ def fifo():
     return s
 
 @pic
-def core():
+def core(m=0):   # m: the old part goes back to the vendor
     return f'''
     <g class="k-invoice"><rect class="w" x="40" y="80" width="250" height="330" rx="6"/>{dk('Invoice', 62, 128, size=30)}
     <rect x="62" y="160" width="190" height="14" rx="5" style="fill:#8793A0"/><rect x="62" y="196" width="150" height="14" rx="5" style="fill:#8793A0"/></g>
@@ -223,7 +224,7 @@ def core():
     <g class="k-part"><rect class="b" x="430" y="70" width="130" height="44" rx="10"/><rect class="b" x="400" y="110" width="210" height="110" rx="18"/>
     <rect class="b" x="610" y="138" width="50" height="54" rx="6"/><path class="o thin" d="M440 110 V220 M570 110 V220"/>{lab('The core', 505, 266, a='middle')}</g>
     <g class="k-tag"><path class="o thin" d="M410 210 L372 318"/><rect class="w" x="322" y="318" width="100" height="46" rx="6"/>{dk('Tag', 372, 350, a='middle')}</g>
-    <g class="k-vendor">{arrow(545, 290, 545, 420, cls='o')}{box(430, 430, 230, 120, 'Vendor')}{lab('Needs that part back', 545, 596, a='middle', cls='sm')}</g>
+    <g class="k-vendor">{arrow(545, 290, 545, 420, cls='o')}<path class="o" style="stroke:#17202A;stroke-width:5;stroke-dasharray:5 14;stroke-linecap:butt;{flow(m)}" d="M545 290 V406"/>{box(430, 430, 230, 120, 'Vendor')}{lab('Needs that part back', 545, 596, a='middle', cls='sm')}</g>
     '''
 
 # ---------- merchandising ----------
@@ -262,6 +263,8 @@ def shelf():
     s += lab('A gap', 462, 380, 348, 388, 'gap') + lab('Reads as out of stock', 462, 410, k='gap', cls='sm')
     s += lab('Faded packaging', 462, 510, 196, 518, 'faded') + lab('Pull it', 462, 540, k='faded', cls='sm')
     return s
+
+MOTION.update({'fifo': ('loop', 45), 'core': ('loop', 8)})
 
 SLIDES.update({
  (2, 'Related sales'): ['timing:belt+pump', None, None, 'timing:pump', 'caliper:hardware', 'fuel:filter'],

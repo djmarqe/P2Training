@@ -3,14 +3,14 @@
 Several drawings here build up in steps (name1, name2, ...) so a worked example's numbers
 only appear once the audio has said them."""
 import math
-from art import pic, lab, dim, arrow, cross, K, SLIDES, PICS
+from art import pic, lab, dim, arrow, cross, K, SLIDES, PICS, MOTION, WHERE
 
-def steps(name, n, fn, first=1):
-    """Register name{first}..name{n}; fn(i) draws everything up to step i."""
-    for i in range(first, n + 1): PICS[f'{name}{i}'] = (lambda i=i: fn(i))
+def steps(name, n, fn, first=1, moves=False):
+    """Register name{first}..name{n}; fn(i) draws everything up to step i. moves: fn(i, m) also takes the motion point m."""
+    for i in range(first, n + 1): PICS[f'{name}{i}'] = (lambda m=0, i=i: fn(i, m)) if moves else (lambda i=i: fn(i))
 
 # ---- the test at a glance: 1 = questions and time, 2 = adds the pace ----
-def _glance(step):
+def _glance(step, m=0):   # m: the long hand goes once round the clock
     w = round(600 * 75 / 85)
     ticks = ''.join(f'<path class="o thin k-time" d="M{200+82*math.sin(a):.1f} {440-82*math.cos(a):.1f} L{200+94*math.sin(a):.1f} {440-94*math.cos(a):.1f}"/>'
                     for a in (i * math.pi / 6 for i in range(12)))
@@ -21,12 +21,12 @@ def _glance(step):
     {lab('75 count', 60 + w/2, 168, k='scored', a='middle')}{lab('10', 60 + w + (600-w)/2, 168, k='research', a='middle')}
     {lab('Your score', 60 + w/2, 228, k='scored', a='middle', cls='sm')}{lab("Don't count", 660, 228, k='research', a='end', cls='sm')}
     <circle class="b k-time" cx="200" cy="440" r="100"/>{ticks}
-    <path class="o k-time" d="M200 440 V372 M200 440 L246 466"/><circle class="dot k-time" cx="200" cy="440" r="7"/>
+    <path class="o k-time" transform="rotate({360*m:.1f} 200 440)" d="M200 440 V372"/><path class="o k-time" d="M200 440 L246 466"/><circle class="dot k-time" cx="200" cy="440" r="7"/>
     {lab('90 minutes', 340, 426, k='time', cls='big')}'''
     if step >= 2:
         s += lab('About 63 seconds each', 340, 474, k='pace') + lab('No calculator', 340, 516, k='calc')
     return s
-steps('testglance', 2, _glance)
+steps('testglance', 2, _glance, moves=True)
 
 # ---- the seven content areas ----
 @pic
@@ -231,9 +231,12 @@ def safety():
 
 # ---- purchase order: from the buyer to the seller ----
 @pic
-def po():
+def po(m=0):   # m: the order travels from the buyer to the seller
     rows = ''.join(f'<path class="o thin" style="stroke:#6F7D8B" d="M270 {y} H360 M394 {y} H450"/>' for y in (226, 252, 278))
+    x = 250 + 190 * m
     return f'''
+    <g class="k-doc" style="opacity:{min(1, 5*m, 5*(1-m)):.2f}"><rect class="w" x="{x:.1f}" y="424" width="30" height="40" rx="3"/>
+    <path class="o thin" style="stroke:#6F7D8B" d="M{x+6:.1f} 436 h18 m-18 9 h18 m-18 9 h12"/></g>
     <g class="k-doc"><rect class="w" x="240" y="96" width="240" height="220" rx="6"/>
     <text class="t" x="360" y="138" text-anchor="middle" style="fill:#17202A">Purchase order</text>
     <text class="t sm" x="270" y="196" style="fill:#3A4856">Quantity</text><text class="t sm" x="394" y="196" style="fill:#3A4856">Price</text>{rows}</g>
@@ -242,6 +245,9 @@ def po():
     {arrow(250, 445, 470, 445, 'doc', cls='o')}
     {lab("The buyer's written authorization", 360, 556, k='doc', a='middle')}{lab('Commercial accounts', 580, 372, k='seller', a='middle', cls='sm')}
     '''
+
+MOTION.update({'testglance1': ('loop', 45), 'testglance2': ('loop', 45), 'po': ('loop', 45)})
+WHERE.update({'bv0': 'battery', 'us1': 'engine'})
 
 SLIDES.update({
  (1, 'The test at a glance'): ['testglance1:total+time', 'testglance1:research', None, 'testglance1:scored'],
