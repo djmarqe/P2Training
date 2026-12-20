@@ -1,6 +1,6 @@
 """Drawings for episode 4, Rolling parts. See art.py for how drawings and SLIDES work."""
 import math
-from art import pic, lab, dim, arrow, cross, K, SLIDES
+from art import pic, lab, dim, arrow, cross, K, SLIDES, MOTION, WHERE, flow
 
 def lead(x1, y1, x2, y2, k=''):
     """A leader line on its own, for labels whose part is not on the usual side."""
@@ -46,9 +46,18 @@ def _bottle(cx, top, w, h, k, lines, tag='', cap=''):
             f'<rect class="w thin" x="{x+9}" y="{ly}" width="{w-18}" height="{lh}" rx="4"/>{t}'
             + (lab(tag, cx, b + 42, a='middle') if tag else '') + '</g>')
 
+GAP = 'stroke:#17202A;stroke-width:5;stroke-dasharray:5 14;stroke-linecap:butt'   # dark gaps marching along a thin line: fluid moving
+def _spin(x, y, w, h, m, n=3, across=False):
+    """Thin lines drifting over a shaft so it reads as turning. across=True for a shaft that runs up and down."""
+    d = ''
+    for k in range(n):
+        o = ((k + m) / n) % 1
+        d += f'M{x + w*o:.1f} {y} V{y+h} ' if across else f'M{x} {y + h*o:.1f} H{x+w} '
+    return f'<path class="o thin" style="stroke:#6F7D8B" d="{d}"/>'
+
 # ---------- manual transmission ----------
 @pic
-def clutch():
+def clutch(m=0):   # m: the slave cylinder pushes the fork, the fork slides the release bearing toward the pressure plate
     spl = ''.join(f'<path class="o thin k-shaft" d="M{x} 290 V310"/>' for x in range(478, 520, 8))
     return f'''
     <path class="o thin dash" style="stroke:#6F7D8B" d="M24 300 H700"/>
@@ -57,11 +66,11 @@ def clutch():
     <rect class="b k-pilot" x="118" y="282" width="22" height="36" rx="4"/>
     <g class="k-disc"><rect class="d" x="182" y="160" width="16" height="280" rx="3"/><rect class="b" x="172" y="276" width="36" height="48" rx="4"/></g>
     <g class="k-plate"><path class="b" d="M262 150 H282 L336 196 V404 L282 450 H262 Z"/><path class="o thin" d="M284 182 L330 288 M284 418 L330 312"/></g>
-    <g class="k-release"><rect class="b" x="392" y="262" width="36" height="76" rx="8"/><rect class="b" x="428" y="280" width="16" height="40" rx="3"/></g>
+    <g class="k-release" transform="translate({-20*m:.1f} 0)"><rect class="b" x="392" y="262" width="36" height="76" rx="8"/><rect class="b" x="428" y="280" width="16" height="40" rx="3"/></g>
     <rect class="b k-shaft" x="470" y="288" width="172" height="24"/>{spl}
     <rect class="b" x="642" y="190" width="58" height="220" rx="6"/>
-    <path class="o k-fork" style="stroke-width:12" d="M457 396 V118"/><circle class="b k-fork" cx="457" cy="404" r="9"/>
-    <g class="k-slave"><rect class="b" x="540" y="98" width="104" height="40" rx="6"/><path class="o" d="M540 118 H466"/></g>
+    <path class="o k-fork" style="stroke-width:12" d="M457 396 L{457-55*m:.1f} 118"/><circle class="b k-fork" cx="457" cy="404" r="9"/>
+    <g class="k-slave"><rect class="b" x="540" y="98" width="104" height="40" rx="6"/><path class="o" d="M540 118 H{466-55*m:.1f}"/></g>
     {lab('Flywheel', 88, 100, 88, 130, 'flywheel', 'middle')}
     {lab('Clutch disc', 215, 500, 192, 440, 'disc', 'middle')}
     {lab('Pressure plate', 310, 545, 300, 436, 'plate', 'middle')}
@@ -86,7 +95,7 @@ def gearoil():
 
 # ---------- automatic transmission ----------
 @pic
-def autotrans():
+def autotrans(m=0):   # m: fluid goes out to the cooler and back
     packs = ''.join(f'<path class="o thin" d="M{x} 244 V282 M{x} 318 V356"/>' for x0 in (296, 452) for x in range(x0, x0 + 48, 10))
     fins = ''.join(f'<path class="o thin k-cooler" d="M{x} 44 V96"/>' for x in range(46, 150, 13))
     return f'''
@@ -101,6 +110,7 @@ def autotrans():
     <rect class="b k-valvebody" x="290" y="403" width="220" height="24" rx="3"/>
     <g class="k-filter"><rect class="w" x="330" y="440" width="140" height="16" rx="5"/><rect class="w" x="392" y="427" width="16" height="13"/></g>
     <g class="k-cooler"><rect class="b" x="34" y="40" width="120" height="60" rx="5"/><path class="o" d="M154 60 H320 V208 M154 82 H346 V208"/></g>{fins}
+    <path class="o" style="{GAP};{flow(m)}" d="M320 208 V60 H154 M154 82 H346 V208"/>
     {lab('Cooler', 94, 132, a='middle', k='cooler')}{lab('Cooler lines', 420, 80, 346, 110, 'cooler')}
     {lab('Pump', 252, 150, 214, 212, 'pump', 'middle')}
     {lab('Bands and clutches', 500, 178, 470, 250, a='middle')}
@@ -141,15 +151,17 @@ def _uj(x, y=310):
     return f'<g class="k-ujoints"><circle class="d" cx="{x}" cy="{y}" r="10"/><path class="o thin" d="M{x-10} {y} H{x+10} M{x} {y-10} V{y+10}"/></g>'
 
 @pic
-def driveline():
+def driveline(m=0):   # m: the shafts turn
     return f'''
     <path class="b k-trans" d="M20 262 H96 L110 276 V344 L96 358 H20 Z"/>
     <g class="k-tcase"><rect class="b" x="110" y="258" width="56" height="128" rx="8"/><rect class="b" x="74" y="364" width="36" height="12"/><path class="o thin dash" d="M30 370 H74"/></g>
     <rect class="b k-yoke" x="166" y="298" width="24" height="24" rx="3"/>
     <g class="k-shaft"><rect class="b" x="208" y="299" width="82" height="22"/><rect class="b" x="336" y="299" width="72" height="22"/></g>
+    {_spin(208, 299, 82, 22, m)}{_spin(336, 299, 72, 22, m)}
     <g class="k-center"><rect class="b" x="290" y="270" width="28" height="80" rx="6"/><rect class="d" x="296" y="296" width="16" height="28" rx="3"/></g>
     {_uj(198)}{_uj(327)}{_uj(418)}
     <g class="k-axles"><rect class="b" x="468" y="96" width="24" height="170"/><rect class="b" x="468" y="354" width="24" height="170"/></g>
+    {_spin(468, 96, 24, 170, m, 2, True)}{_spin(468, 354, 24, 170, m, 2, True)}
     <rect class="d" x="435" y="50" width="90" height="50" rx="12"/><rect class="d" x="435" y="520" width="90" height="50" rx="12"/>
     <g class="k-diff"><circle class="b" cx="480" cy="310" r="50"/><rect class="b" x="427" y="296" width="14" height="28"/>
     <path class="w" d="M441 300 L466 292 V328 L441 320 Z"/><rect class="w" x="468" y="272" width="13" height="76" rx="3"/></g>
@@ -165,12 +177,12 @@ def driveline():
     '''
 
 @pic
-def cvaxle():
+def cvaxle(m=0):   # m: the axle turns
     cy = 300
     spl = ''.join(f'<path class="o thin" d="M{x} 286 V314"/>' for x in list(range(48, 90, 8)) + list(range(622, 676, 8)))
     return f'''
     <rect class="b" x="40" y="284" width="52" height="32"/><rect class="b" x="612" y="282" width="66" height="36"/><rect class="b" x="678" y="290" width="22" height="20"/>{spl}
-    <rect class="b" x="262" y="288" width="196" height="24"/>
+    <rect class="b" x="262" y="288" width="196" height="24"/>{_spin(262, 288, 196, 24, m)}
     <rect class="b k-inner" x="92" y="244" width="88" height="112" rx="18"/>
     <path class="b k-outer" d="M540 232 H576 Q612 240 612 282 V318 Q612 360 576 368 H540 Z"/>
     <g class="k-boots"><path class="d" d="{_boot(180, 268, 104, 34, cy)}"/><path class="d" d="{_boot(452, 540, 34, 124, cy)}"/></g>
@@ -200,7 +212,7 @@ def ujoint():
 
 # ---------- brakes ----------
 @pic
-def brakesys():
+def brakesys(m=0):   # m: fluid pushes down the lines, the tone ring turns past the wheel speed sensor
     teeth = ''.join(f'<path class="o thin k-wss" d="M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}"/>'
                     for a in range(0, 360, 20) for (x1, y1), (x2, y2) in [(_pt(150, 480, 26, a), _pt(150, 480, 36, a))])
     return f'''
@@ -209,10 +221,11 @@ def brakesys():
     <g class="k-master"><rect class="b" x="198" y="150" width="104" height="40" rx="5"/><rect class="w" x="216" y="112" width="70" height="38" rx="5"/></g>
     <g class="k-lines"><path class="o" d="M250 190 V232 M280 248 H360 M385 295 V335 H232 V372 M455 295 V320 H430 V372"/>
     <path class="o" style="stroke-width:9;stroke:#5E6B78" d="M232 372 V420 M430 372 V404"/></g>
+    <path class="o" style="{GAP};{flow(m)}" d="M250 190 V232 M280 248 H360 M385 295 V335 H232 V372 M455 295 V320 H430 V372"/>
     <rect class="b k-valve" x="228" y="232" width="52" height="34" rx="4"/>
     <g class="k-abs"><rect class="b" x="360" y="225" width="120" height="70" rx="6"/><rect class="b" x="392" y="200" width="56" height="25" rx="5"/>
     <text class="t" x="420" y="270" text-anchor="middle">ABS</text></g>
-    <circle class="b k-rotor" cx="150" cy="480" r="80"/><circle class="o thin k-rotor" cx="150" cy="480" r="46"/>{teeth}
+    <circle class="b k-rotor" cx="150" cy="480" r="80"/><circle class="o thin k-rotor" cx="150" cy="480" r="46"/><g transform="rotate({20*m:.1f} 150 480)">{teeth}</g>
     <g class="k-caliper"><rect class="b" x="208" y="420" width="46" height="120" rx="12"/></g>
     <g class="k-wss"><rect class="w" x="142" y="418" width="16" height="26" rx="3"/><path class="o thin" d="M150 418 C150 396 120 404 104 388"/></g>
     <circle class="b k-drum" cx="430" cy="480" r="80"/><circle class="d" cx="430" cy="480" r="66"/>
@@ -280,22 +293,26 @@ def flares():
     '''
 
 @pic
-def caliper():
-    def pin(y, ear_y, arm_y, tab_y, bolt_y):
-        return (f'<rect class="b k-bracket" x="300" y="{arm_y}" width="190" height="50" rx="6"/>'
-                f'<rect class="w thin k-hardware" x="336" y="{arm_y + (50 if arm_y < 300 else -10)}" width="118" height="10"/>'
-                f'<rect class="b k-bracket" x="330" y="{tab_y}" width="52" height="36" rx="5"/>'
-                f'<rect class="b k-bolts" x="306" y="{bolt_y}" width="24" height="26" rx="3"/>'
-                f'<rect class="b k-caliper" x="215" y="{ear_y}" width="50" height="76" rx="8"/>'
-                f'<g class="k-pins"><rect class="b" x="192" y="{y-13}" width="23" height="26" rx="3"/><path class="o thin dash" d="M300 {y-7} H384 M300 {y+7} H384"/>'
-                f'<path class="d" d="{_boot(265, 300, 30, 30, y, 2)}"/></g>')
+def caliper(m=0):   # m: the piston pushes the inner pad in, and the body slides on its pins to pull the outer pad in
+    g = 18 * (1 - m)   # how far the pads sit off the rotor
+    fixed = lambda arm_y, tab_y, bolt_y: (
+        f'<rect class="b k-bracket" x="300" y="{arm_y}" width="190" height="50" rx="6"/>'
+        f'<rect class="w thin k-hardware" x="336" y="{arm_y + (50 if arm_y < 300 else -10)}" width="118" height="10"/>'
+        f'<rect class="b k-bracket" x="330" y="{tab_y}" width="52" height="36" rx="5"/>'
+        f'<rect class="b k-bolts" x="306" y="{bolt_y}" width="24" height="26" rx="3"/>')
+    ear = lambda y, ear_y: (
+        f'<rect class="b k-caliper" x="215" y="{ear_y}" width="50" height="76" rx="8"/>'
+        f'<g class="k-pins"><rect class="b" x="192" y="{y-13}" width="23" height="26" rx="3"/><path class="o thin dash" d="M300 {y-7} H384 M300 {y+7} H384"/></g>')
+    boot = lambda y: f'<g class="k-pins"><path class="d" d="{_boot(265 + g, 300, 30, 30, y, 2)}"/></g>'
     return f'''
     <rect class="b k-rotor" x="380" y="50" width="30" height="540" rx="4"/><path class="o thin k-rotor" d="M395 54 V586"/>
-    {pin(160, 140, 130, 94, 99)}{pin(480, 424, 460, 510, 515)}
-    <g class="k-pads"><rect class="d" style="fill:#4A4037" x="350" y="190" width="30" height="260"/><rect class="b" x="340" y="190" width="10" height="260"/>
-    <rect class="d" style="fill:#4A4037" x="410" y="190" width="30" height="260"/><rect class="b" x="440" y="190" width="10" height="260"/></g>
-    <path class="b k-caliper" style="fill-rule:evenodd" d="M214 215 H456 Q470 215 470 229 V411 Q470 425 456 425 H214 Q200 425 200 411 V229 Q200 215 214 215 Z M340 248 H450 V392 H340 Z"/>
-    <rect class="w k-caliper" x="296" y="276" width="44" height="88" rx="4"/>
+    {fixed(130, 94, 99)}{fixed(460, 510, 515)}{boot(160)}{boot(480)}
+    <g transform="translate({g:.2f} 0)">{ear(160, 140)}{ear(480, 424)}
+      <g class="k-pads"><rect class="d" style="fill:#4A4037" x="410" y="190" width="30" height="260"/><rect class="b" x="440" y="190" width="10" height="260"/></g>
+      <path class="b k-caliper" style="fill-rule:evenodd" d="M214 215 H456 Q470 215 470 229 V411 Q470 425 456 425 H214 Q200 425 200 411 V229 Q200 215 214 215 Z M340 248 H450 V392 H340 Z"/></g>
+    <g transform="translate({-g:.2f} 0)">
+      <g class="k-pads"><rect class="d" style="fill:#4A4037" x="350" y="190" width="30" height="260"/><rect class="b" x="340" y="190" width="10" height="260"/></g>
+      <rect class="w k-caliper" x="296" y="276" width="44" height="88" rx="4"/></g>
     {lab('Rotor', 520, 78, 410, 70, 'rotor')}
     {lab('Bracket', 520, 150, 490, 150, 'bracket')}
     {lab('Hardware clip', 520, 214, 454, 186, 'hardware')}
@@ -308,16 +325,16 @@ def caliper():
     '''
 
 @pic
-def drum():
+def drum(m=0):   # m: the wheel cylinder spreads the tops of the shoes out against the drum
     cx, cy = 250, 290
     star = ''.join(f'<path class="o thin k-star" d="M{x} 442 V482"/>' for x in (236, 241, 246))
     return f'''
     <circle class="d" cx="{cx}" cy="{cy}" r="215"/><circle class="o thin" cx="{cx}" cy="{cy}" r="46"/>
-    <g class="k-shoes"><path class="b" d="{_band(cx, cy, 196, 164, 112, 248)}"/><path class="b" d="{_band(cx, cy, 196, 164, -68, 68)}"/>
-    <path class="o thin" d="{_band(cx, cy, 164, 140, 116, 244)}"/><path class="o thin" d="{_band(cx, cy, 164, 140, -64, 64)}"/></g>
+    <g class="k-shoes"><g transform="rotate({-2.5*m:.2f} {cx} 462)"><path class="b" d="{_band(cx, cy, 196, 164, 112, 248)}"/><path class="o thin" d="{_band(cx, cy, 164, 140, 116, 244)}"/></g>
+    <g transform="rotate({2.5*m:.2f} {cx} 462)"><path class="b" d="{_band(cx, cy, 196, 164, -68, 68)}"/><path class="o thin" d="{_band(cx, cy, 164, 140, -64, 64)}"/></g></g>
     <circle class="b" cx="{cx}" cy="104" r="11"/>
     <path class="o thin" d="{_zig(cx-8, 110, 152, 196, 15, 5)}"/><path class="o thin" d="{_zig(cx+8, 110, 348, 196, 15, 5)}"/>
-    <rect class="b k-wheelcyl" x="204" y="134" width="92" height="30" rx="9"/><path class="o k-wheelcyl" d="M204 149 H184 M296 149 H316"/>
+    <rect class="b k-wheelcyl" x="204" y="134" width="92" height="30" rx="9"/><path class="o k-wheelcyl" d="M204 149 H{184-12*m:.1f} M296 149 H{316+12*m:.1f}"/>
     <rect class="b" x="168" y="204" width="158" height="11" rx="3"/>
     <circle class="b" cx="98" cy="{cy}" r="8"/><circle class="b" cx="402" cy="{cy}" r="8"/>
     <rect class="b k-star" x="176" y="452" width="148" height="20" rx="4"/><rect class="b k-star" x="230" y="440" width="22" height="44" rx="3"/>{star}
@@ -340,23 +357,24 @@ def drum():
 
 # ---------- suspension, steering, wheels ----------
 @pic
-def susp():
+def susp(m=0):   # m: the wheel rides up over a bump, the arm swings on its bushing and the spring squeezes
+    u = 20 * m; up = f'transform="translate(0 {-u:.1f})"'; swing = math.degrees(math.atan2(u, 350))
     return f'''
-    <rect class="d" x="596" y="178" width="100" height="344" rx="26"/><path class="o thin dash" d="M646 206 V494"/>
+    <g {up}><rect class="d" x="596" y="178" width="100" height="344" rx="26"/><path class="o thin dash" d="M646 206 V494"/></g>
     <rect class="o" x="40" y="404" width="110" height="86" rx="6"/>{lab('Frame', 95, 456, a='middle', cls='sm')}
-    <path class="o k-swaybar" style="stroke-width:10" d="M44 345 H360"/>
-    <g class="k-link"><path class="o" d="M360 345 V430"/><circle class="b" cx="360" cy="345" r="8"/><circle class="b" cx="360" cy="430" r="8"/></g>
-    <g class="k-tierod"><path class="o" style="stroke-width:8" d="M266 300 H500"/><rect class="b" x="440" y="290" width="46" height="20" rx="4"/><circle class="b" cx="506" cy="300" r="11"/></g>
-    <path class="b k-arm" d="M185 424 L520 434 V460 L185 468 Z"/>
+    <path class="o k-swaybar" style="stroke-width:10" d="M44 345 H300 L360 {345-u/2:.1f}"/>
+    <g class="k-link" transform="translate(0 {-u/2:.1f})"><path class="o" d="M360 345 V430"/><circle class="b" cx="360" cy="345" r="8"/><circle class="b" cx="360" cy="430" r="8"/></g>
+    <g class="k-tierod"><path class="o" style="stroke-width:8" d="M266 300 L500 {300-u:.1f}"/><g {up}><rect class="b" x="440" y="290" width="46" height="20" rx="4"/><circle class="b" cx="506" cy="300" r="11"/></g></g>
+    <path class="b k-arm" transform="rotate({-swing:.2f} 185 446)" d="M185 424 L520 434 V460 L185 468 Z"/>
     <g class="k-bushing"><circle class="d" cx="185" cy="446" r="24"/><circle class="b" cx="185" cy="446" r="9"/></g>
-    <path class="b k-knuckle" d="M514 250 H548 L556 318 V382 L550 440 H520 L514 382 Z"/>
+    <g {up}><path class="b k-knuckle" d="M514 250 H548 L556 318 V382 L550 440 H520 L514 382 Z"/>
     <rect class="b k-hub" x="556" y="318" width="40" height="64" rx="5"/>
-    <circle class="b k-balljoint" cx="535" cy="448" r="14"/>
+    <circle class="b k-balljoint" cx="535" cy="448" r="14"/></g>
     <g transform="rotate(-10 530 262)">
       <rect class="b k-strut" x="525" y="56" width="10" height="90"/>
-      <path class="o k-spring" style="stroke-width:7" d="{_zig(530, 64, 530, 140, 9, 44)}"/>
-      <rect class="b k-strut" x="484" y="138" width="92" height="11" rx="4"/>
-      <path class="b k-strut" d="M514 149 H546 V246 L552 262 H508 L514 246 Z"/>
+      <path class="o k-spring" style="stroke-width:7" d="{_zig(530, 64, 530, 140 - u, 9, 44)}"/>
+      <g {up}><rect class="b k-strut" x="484" y="138" width="92" height="11" rx="4"/>
+      <path class="b k-strut" d="M514 149 H546 V246 L552 262 H508 L514 246 Z"/></g>
       <rect class="b k-mount" x="478" y="34" width="104" height="24" rx="9"/>
     </g>
     {lab('Strut mount', 400, 62, 441, 54, 'mount', 'end')}
@@ -373,14 +391,14 @@ def susp():
     '''
 
 @pic
-def steering():
-    cy = 330
+def steering(m=0):   # m: the rack slides and takes both tie rods with it
+    cy = 330; sh = 14 * m   # the boots stay on the housing and stretch
     def side(s):   # s = -1 left, 1 right
         X = lambda d: 360 + s*d
-        return (f'<path class="d k-boot" d="{_boot(X(150), X(215), 64, 30, cy, 3)}"/>'
+        return (f'<path class="d k-boot" d="{_boot(X(150), X(215) + sh, 64, 30, cy, 3)}"/><g transform="translate({sh:.1f} 0)">'
                 f'<g class="k-inner"><circle class="o thin dash" cx="{X(168)}" cy="{cy}" r="13"/><path class="o" d="M{X(181)} {cy} H{X(262)}"/></g>'
                 f'<g class="k-outer"><rect class="b" x="{min(X(262), X(316))}" y="{cy-12}" width="54" height="24" rx="5"/>'
-                f'<circle class="b" cx="{X(322)}" cy="{cy}" r="16"/><circle class="d" cx="{X(322)}" cy="{cy}" r="5"/></g>')
+                f'<circle class="b" cx="{X(322)}" cy="{cy}" r="16"/><circle class="d" cx="{X(322)}" cy="{cy}" r="5"/></g></g>')
     return f'''
     <rect class="b k-rack" x="210" y="{cy-20}" width="300" height="40" rx="8"/>
     <g class="k-rack"><path class="b" d="M262 {cy-20} L246 232 L282 226 L300 {cy-20} Z"/><path class="o" style="stroke-width:9" d="M262 228 L250 168"/></g>
@@ -459,6 +477,12 @@ def lugseats():
     return (lab('Lug nut seats', 360, 100, a='middle', cls='big') + nut(125, con(125), 'conical', 'Conical')
             + nut(360, ball(360), 'ball', 'Ball') + nut(595, flat(595), 'flat', 'Flat with washer')
             + lab('Washer', 595, 430, a='middle', cls='sm'))
+
+MOTION.update({'clutch': ('cycle', 7), 'caliper': ('cycle', 7), 'drum': ('cycle', 7), 'susp': ('cycle', 7), 'steering': ('cycle', 7),
+               'autotrans': ('loop', 8), 'driveline': ('loop', 8), 'cvaxle': ('loop', 8), 'brakesys': ('loop', 8)})
+WHERE.update({'clutch': 'clutch', 'autotrans': 'trans', 'atfilter': 'trans', 'driveline': 'driveline', 'ujoint': 'driveline',
+              'brakesys': 'brakes', 'pads': 'fbrake', 'caliper': 'fbrake', 'drum': 'rbrake', 'susp': 'susp', 'align': 'susp',
+              'wheelface': 'wheel', 'offset': 'wheel', 'lugseats': 'wheel'})
 
 SLIDES.update({
  (4, 'Manual transmission and the clutch'): ['clutch:disc+plate+release+pilot+flywheel+fork', 'clutch:slave', 'clutch:disc+plate+release', 'clutch:pilot+flywheel'],
